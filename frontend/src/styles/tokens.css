@@ -1,0 +1,65 @@
+/* 面试伴 — 设计系统变量
+ * 审美原则：极简、克制、精致（纸面连续性、黑白灰建立层级、陶土色克制点题）
+ */
+
+:root {
+  /* 纸面与中性色 */
+  --bg-paper: #f8f7f2;
+  --bg-surface: #f0eee7;
+  --bg-surface-hover: #eae7de;
+  --bg-input: #fdfcf9;
+
+  /* 文字墨色（均满足 4.5:1 以上对比度） */
+  --ink-primary: #22221f;
+  --ink-body: #383833;
+  --ink-secondary: #62625b;
+  --ink-muted: #78776f;
+  --ink-inverse: #f8f7f2;
+
+  /* 线条与边界 */
+  --border-hairline: #deddd5;
+  --border-control: #c7c5bc;
+  --border-strong: #22221f;
+
+  /* 单一强调色（仅用于追问标记、录音状态、报告核心批注） */
+  --accent-terracotta: #a4482e;
+  --accent-terracotta-soft: rgba(164, 72, 46, 0.09);
+
+  /* 错误色（配明确说明与恢复入口） */
+  --error: #ad342d;
+  --error-soft: rgba(173, 52, 45, 0.08);
+
+  /* 字体系统：阅读与操作分离 */
+  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong',
+    'PingFang SC', Georgia, serif;
+  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC',
+    'Source Han Sans SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, Menlo,
+    Consolas, monospace;
+
+  /* 字号层级 */
+  --text-hero-desktop: clamp(32px, 2.8vw, 38px);
+  --text-question-desktop: clamp(22px, 1.9vw, 26px);
+  --text-body: 16px;
+  --text-control: 15px;
+  --text-meta: 13.5px;
+  --text-caption: 13px;
+
+  /* 版式尺寸 */
+  --nav-height: 64px;
+  --container-max: 1200px;
+  --sidebar-width: 296px;
+  --reading-max: 660px;
+
+  /* 圆角与动效 */
+  --radius-btn: 7px;
+  --radius-composer: 12px;
+  --radius-modal: 12px;
+  --shadow-overlay: 0 12px 36px rgba(34, 34, 31, 0.09),
+    0 2px 8px rgba(34, 34, 31, 0.05);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-medium: 220ms;
+}

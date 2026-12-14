@@ -9,7 +9,7 @@
 - 大模型：DeepSeek API
 - 语音识别：Web Speech API (浏览器原生)
 
-## 目录结构说明（对应赛题提交材料）
+## 目录结构说明
 - `/frontend`：前端源代码
 - `/backend`：后端及大模型接口源代码
 - `/data`：两个岗位的题库与知识库资料
@@ -40,3 +40,5 @@
 
 - 已完成仓库初始化、目录结构划分、README 与需求文档初稿。
 - 正在推进题库整理、大模型 API 连通、前端页面搭建。
+
+- Git 仓库：https://github.com/ytzhou02/AI-Interview-Simulator

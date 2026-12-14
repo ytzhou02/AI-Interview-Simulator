@@ -2,7 +2,7 @@
 
 1. 修改前先读 `docs/需求文档.md`、`docs/接口约定.md`、`docs/任务记录.md`，只改与当前任务相关的文件，禁止顺手改无关文件。
 2. 当前阶段技术栈与职责：
-   - `frontend/`：只放 Streamlit 页面与交互，本期先做本地 Web 端；
+   - `frontend/`：只放 React + Vite + TypeScript 的页面与交互，本期先做本地 Web 端；
    - `backend/`：只放 FastAPI 接口、DeepSeek 调用、会话管理与报告生成；
    - `data/`：题库与本地知识库；
    - `docs/`：过程文档。

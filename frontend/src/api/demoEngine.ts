@@ -1,11 +1,10 @@
 import type {
   AnswerResponse,
   Difficulty,
-  DimensionScore,
-  ImprovementItem,
   InterviewConfig,
   InterviewMessage,
   InterviewReport,
+  ReportScores,
   RoleCode,
   StartSessionResponse,
 } from '../types/interview';
@@ -861,78 +860,71 @@ export async function demoFinishSession(
   const base = Math.round(64 + completionRatio * 14 + depthBonus);
 
   const clamp = (n: number) => Math.max(48, Math.min(92, n));
-  const dimensions: DimensionScore[] = [
-    { key: 'technical_accuracy', label: '技术正确性', score: clamp(base + 3), maxScore: 100 },
-    { key: 'knowledge_depth', label: '知识深度', score: clamp(base - 4), maxScore: 100 },
-    { key: 'logic', label: '逻辑性', score: clamp(base + 1), maxScore: 100 },
-    { key: 'communication', label: '沟通表达', score: clamp(base + 2), maxScore: 100 },
-    { key: 'role_fit', label: '岗位匹配度', score: clamp(base - 1), maxScore: 100 },
-  ];
+  const scores: ReportScores = {
+    technical: clamp(base + 3),
+    depth: clamp(base - 4),
+    logic: clamp(base + 1),
+    job_match: clamp(base - 1),
+    communication: clamp(base + 2),
+  };
 
   const overallScore = Math.round(
-    dimensions.reduce((sum, d) => sum + d.score, 0) / dimensions.length,
+    (scores.technical +
+      scores.depth +
+      scores.logic +
+      scores.job_match +
+      scores.communication) /
+      5,
   );
 
   const firstAdvice = state?.triggeredAdvices[0];
-  const headlineAdvice =
-    firstAdvice?.title ??
-    (config.role === 'java_backend'
-      ? '下次先说明你如何验证优化有效。'
-      : '下次先交代定位指标，再展开优化手段。');
-
-  const headlineBasis = firstAdvice?.quote
-    ? `你在回答中提到「${firstAdvice.quote}」。这说明你能给出具体方向，但还缺少判断方案是否奏效的验证证据。`
-    : candidateAnswers.length > 0
-      ? `本场共完成 ${candidateAnswers.length} 轮作答，能围绕题目给出思路；但在边界条件和可验证的指标依据上还可以再补全一层。`
-      : '本场尚未提交有效作答，建议至少完整回答 2 道主问题及其追问，再查看维度拆解。';
-
-  const headlineNextStep =
-    firstAdvice?.practice ??
-    (config.role === 'java_backend'
+  const defaultSuggestion =
+    config.role === 'java_backend'
       ? '再答时可以补两步：先说明如何查看执行计划，再说明怎样在相同条件下比较查询耗时。'
-      : '再答时可以补两步：先说明如何用 Network 与 Performance 锁定耗时段，再说明优化前后对比哪些核心指标。');
+      : '再答时可以补两步：先说明如何用 Network 与 Performance 锁定耗时段，再说明优化前后对比哪些核心指标。';
 
-  const strengths: string[] = [];
+  const highlights: string[] = [];
   if (candidateAnswers.length >= 2) {
-    strengths.push('在追问环节能够顺着上一轮语境继续补充，而不是重新背诵概念。');
+    highlights.push('在追问环节能够顺着上一轮语境继续补充，而不是重新背诵概念。');
   }
   if (avgChars >= 55) {
-    strengths.push('回答具备一定的分点意识，能把核心做法说清楚。');
+    highlights.push('回答具备一定的分点意识，能把核心做法说清楚。');
   }
-  if (strengths.length === 0) {
-    strengths.push('已熟悉完整作答与追问流程，下次可以尝试拉长单个问题的展开深度。');
+  if (highlights.length === 0) {
+    highlights.push('已熟悉完整作答与追问流程，下次可以尝试拉长单个问题的展开深度。');
   }
 
-  const improvements: ImprovementItem[] =
+  const weaknesses: string[] =
     state && state.triggeredAdvices.length > 0
-      ? state.triggeredAdvices.slice(0, 3).map((item, idx) => ({
-          id: `imp-${idx + 1}`,
-          title: item.title,
-          quote: item.quote,
-          questionRef: item.questionRef,
-          evidence: item.quote
-            ? `回答中提到了「${item.quote}」，可进一步补充验证步骤与异常边界。`
-            : '该题已给出基础判断，缺少定量观测手段或边界条件说明。',
-          practice: item.practice,
-        }))
+      ? state.triggeredAdvices.slice(0, 3).map((item) =>
+          item.quote
+            ? `回答中提到了「${item.quote}」，但还缺少验证步骤与异常边界说明。`
+            : `${item.title}，缺少定量观测手段或边界条件说明。`,
+        )
       : [
-          {
-            id: 'imp-default-1',
-            title: headlineAdvice,
-            evidence: headlineBasis,
-            practice: headlineNextStep,
-          },
+          firstAdvice?.quote
+            ? `回答中提到了「${firstAdvice.quote}」，但还缺少判断方案是否奏效的验证证据。`
+            : candidateAnswers.length > 0
+              ? `本场共完成 ${candidateAnswers.length} 轮作答，但在边界条件和可验证的指标依据上还可以再补全一层。`
+              : '本场尚未提交有效作答，建议至少完整回答 2 道主问题及其追问。',
         ];
+
+  const suggestions: string[] =
+    state && state.triggeredAdvices.length > 0
+      ? state.triggeredAdvices
+          .slice(0, 3)
+          .map((item) =>
+            item.practice ? `${item.title} ${item.practice}` : item.title,
+          )
+      : [defaultSuggestion];
 
   return {
     sessionId,
+    scores,
     overallScore,
-    headlineAdvice,
-    headlineBasis,
-    headlineNextStep,
-    dimensions,
-    strengths,
-    improvements,
+    highlights,
+    weaknesses,
+    suggestions,
     isDemoReport: true,
     generatedAt: Date.now(),
   };

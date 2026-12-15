@@ -47,12 +47,14 @@ npm test         # 运行 Vitest 交互与业务流测试
    - 评估报告顶部会明确标注「示例报告，不代表实际表现」，不将演示分数伪装为真实模型输出。
 
 2. **后端联调模式（`VITE_APP_MODE=api`）**
-   - 请求地址配置在 `VITE_API_BASE_URL`（默认 `http://127.0.0.1:8000`），前端不保存任何大模型 API Key。
-   - 对接接口草案：
-     - `POST /start`：入参 `{ role, difficulty, questionCount }`，返回 `{ sessionId, questionId, question, mainQuestionIndex, totalQuestions, summary? }`
-     - `POST /answer`：入参 `{ sessionId, questionId, answer }`，返回 `{ questionId?, reply?, isFollowUp, mainQuestionIndex, totalQuestions, quotedExcerpt?, summary?, shouldFinish }`
-     - `POST /finish`：入参 `{ sessionId }`，返回 `{ overallScore, headlineAdvice, headlineBasis, headlineNextStep, dimensions, strengths, improvements }`（兼容下划线命名字段）
-   - 若后端返回缺少报告内容或请求失败，界面提示具体错误并提供「重新获取报告」，**不会用示例分数补齐**。
+   - 请求地址配置在 `VITE_API_BASE_URL`（默认 `http://127.0.0.1:8000`），前端不保存任何大模型 API Key；在右上角「运行模式与联调设置」弹窗中可直接点击「检测连通」验证 `GET /api/health` 与 CORS。
+   - 统一响应结构：`{ code: 0, msg: "ok", data: ... }`（单次请求超时 60 秒）。
+   - 对接接口（与 `docs/接口约定.md` 保持一致）：
+     - `GET /api/health`：返回 `data: { status: "ok" }`
+     - `POST /api/interviews`：入参 `{ role, difficulty, questionCount }`，返回 `data: { session_id, role, opening_question }`
+     - `POST /api/interviews/{session_id}/messages`：入参 `{ message }`，返回 `data: { reply, turn_count, should_finish }`
+     - `POST /api/interviews/{session_id}/report`：入参 `{}`，返回 `data: { scores: { technical, depth, logic, job_match, communication }, highlights, weaknesses, suggestions }`
+   - 收到 `should_finish: true` 后自动触发报告生成；若后端返回缺少完整五维评分或请求失败，界面提示具体错误并提供「重新获取报告」，**不会用示例分数补齐**。
 
 ## 语音输入说明
 

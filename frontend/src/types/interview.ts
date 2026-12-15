@@ -45,33 +45,21 @@ export interface InterviewMessage {
   timestamp: number;
 }
 
-export interface DimensionScore {
-  key: string;
-  label: string;
-  score: number;
-  maxScore: number;
-  note?: string;
-}
-
-export interface ImprovementItem {
-  id: string;
-  title: string;
-  evidence?: string;
-  quote?: string;
-  questionRef?: string;
-  practice: string;
+export interface ReportScores {
+  technical: number;
+  depth: number;
+  logic: number;
+  job_match: number;
+  communication: number;
 }
 
 export interface InterviewReport {
   sessionId: string;
+  scores: ReportScores;
   overallScore: number;
-  headlineAdvice: string;
-  headlineBasis: string;
-  headlineNextStep: string;
-  dimensions: DimensionScore[];
-  strengths: string[];
-  improvements: ImprovementItem[];
-  rawSummary?: string;
+  highlights: string[];
+  weaknesses: string[];
+  suggestions: string[];
   /** 标识数据来源：演示报告必须明确告知用户 */
   isDemoReport: boolean;
   generatedAt: number;
@@ -105,6 +93,7 @@ export interface AnswerResponse {
   isFollowUp: boolean;
   mainQuestionIndex: number;
   totalQuestions: number;
+  turnCount?: number;
   quotedExcerpt?: string;
   summary?: string;
   shouldFinish: boolean;

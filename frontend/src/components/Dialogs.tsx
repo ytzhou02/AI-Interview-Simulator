@@ -1,5 +1,6 @@
 import { CloseIcon } from './Icons';
 import { useEffect, useState } from 'react';
+import { checkBackendHealth } from '../api/interviewApi';
 import type { AppMode, FaultSimulation } from '../types/interview';
 
 interface HelpDialogProps {
@@ -87,14 +88,44 @@ export function ModeDialog({
   const [draftMode, setDraftMode] = useState<AppMode>(mode);
   const [draftUrl, setDraftUrl] = useState(apiBaseUrl);
   const [draftFaults, setDraftFaults] = useState<FaultSimulation>(faults);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+  const [healthFeedback, setHealthFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraftMode(mode);
       setDraftUrl(apiBaseUrl);
       setDraftFaults(faults);
+      setHealthFeedback(null);
+      setIsCheckingHealth(false);
     }
   }, [open, mode, apiBaseUrl, faults]);
+
+  const handleCheckHealth = async () => {
+    if (isCheckingHealth) return;
+    const targetUrl = draftUrl.trim() || 'http://127.0.0.1:8000';
+    setIsCheckingHealth(true);
+    setHealthFeedback(null);
+    try {
+      const result = await checkBackendHealth(targetUrl);
+      setHealthFeedback({
+        ok: result.ok,
+        text: result.ok
+          ? `连接正常：${result.url} 返回 status = ${result.status}`
+          : `接口已响应，但状态异常：status = ${result.status}`,
+      });
+    } catch (err) {
+      setHealthFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : '后端健康检查失败。',
+      });
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -158,7 +189,7 @@ export function ModeDialog({
           <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
             {draftMode === 'demo'
               ? '使用本地演示引擎驱动多轮追问与示例报告，不依赖外部模型，报告页会明确标出「示例报告」。'
-              : '直连后端 POST /start、/answer、/finish 接口，完整展示后端返回的提问、追问与真实评估。'}
+              : '直连后端 /api/interviews、/messages、/report（统一解包 {code, msg, data}，单次超时 60 秒），完整展示真实提问、追问与五维评估。'}
           </p>
 
           {draftMode === 'api' && (
@@ -166,14 +197,44 @@ export function ModeDialog({
               <label htmlFor="api-base-url" className="field-label">
                 后端服务地址
               </label>
-              <input
-                id="api-base-url"
-                type="url"
-                className="field-input"
-                value={draftUrl}
-                onChange={(e) => setDraftUrl(e.target.value)}
-                placeholder="http://127.0.0.1:8000"
-              />
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  id="api-base-url"
+                  type="url"
+                  className="field-input"
+                  style={{ flex: 1 }}
+                  value={draftUrl}
+                  onChange={(e) => {
+                    setDraftUrl(e.target.value);
+                    setHealthFeedback(null);
+                  }}
+                  placeholder="http://127.0.0.1:8000"
+                />
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleCheckHealth}
+                  disabled={isCheckingHealth}
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {isCheckingHealth ? '检测中…' : '检测连通'}
+                </button>
+              </div>
+              {healthFeedback && (
+                <p
+                  role="status"
+                  style={{
+                    marginTop: 6,
+                    fontSize: 13,
+                    color: healthFeedback.ok
+                      ? 'var(--ink-primary)'
+                      : 'var(--accent-terracotta)',
+                  }}
+                >
+                  {healthFeedback.ok ? '✓ ' : '✕ '}
+                  {healthFeedback.text}
+                </p>
+              )}
             </div>
           )}
 

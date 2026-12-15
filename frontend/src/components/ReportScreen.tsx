@@ -11,7 +11,11 @@ import {
   formatDuration,
   getDifficultyLabel,
 } from '../data/presets';
-import type { InterviewRecord } from '../types/interview';
+import type {
+  InterviewRecord,
+  InterviewReport,
+  ReportScores,
+} from '../types/interview';
 import { RichText } from './RichText';
 
 interface ReportScreenProps {
@@ -22,6 +26,31 @@ interface ReportScreenProps {
   onRetryReport?: () => void;
   onPracticeAgain: () => void;
   onBackToHistory?: () => void;
+}
+
+const SCORE_DIMENSIONS: Array<{
+  key: keyof ReportScores;
+  label: string;
+}> = [
+  { key: 'technical', label: '技术正确性' },
+  { key: 'depth', label: '知识深度' },
+  { key: 'logic', label: '逻辑严谨性' },
+  { key: 'job_match', label: '岗位匹配度' },
+  { key: 'communication', label: '表达沟通能力' },
+];
+
+function isValidReport(
+  report: InterviewReport | null | undefined,
+): report is InterviewReport {
+  return Boolean(
+    report &&
+      report.scores &&
+      typeof report.scores.technical === 'number' &&
+      typeof report.scores.depth === 'number' &&
+      typeof report.scores.logic === 'number' &&
+      typeof report.scores.job_match === 'number' &&
+      typeof report.scores.communication === 'number',
+  );
 }
 
 function buildMarkdownReport(record: InterviewRecord): string {
@@ -36,41 +65,45 @@ function buildMarkdownReport(record: InterviewRecord): string {
     `- 作答轮次：${record.answerCount} 轮`,
   ];
 
-  if (record.report) {
-    if (record.report.isDemoReport) {
+  if (isValidReport(record.report)) {
+    const report = record.report;
+    const highlights = Array.isArray(report.highlights) ? report.highlights : [];
+    const weaknesses = Array.isArray(report.weaknesses) ? report.weaknesses : [];
+    const suggestions = Array.isArray(report.suggestions) ? report.suggestions : [];
+
+    if (report.isDemoReport) {
       lines.push('- 说明：示例报告（演示模式），不代表真实模型评估');
     }
-    lines.push('', `## 综合评分：${record.report.overallScore} / 100`, '');
-    lines.push(`### 最值得改进的一件事`, '', `**${record.report.headlineAdvice}**`, '');
-    if (record.report.headlineBasis) lines.push(record.report.headlineBasis, '');
-    if (record.report.headlineNextStep) lines.push(record.report.headlineNextStep, '');
+    lines.push('', `## 综合评分：${report.overallScore} / 100`, '');
 
-    if (record.report.dimensions.length > 0) {
-      lines.push('## 维度评分', '');
-      for (const dim of record.report.dimensions) {
-        lines.push(`- ${dim.label}：${dim.score} / ${dim.maxScore}`);
+    lines.push('## 五维评分', '');
+    for (const dim of SCORE_DIMENSIONS) {
+      lines.push(`- ${dim.label}：${report.scores[dim.key]} / 100`);
+    }
+    lines.push('');
+
+    if (highlights.length > 0) {
+      lines.push('## 亮点分析', '');
+      for (const item of highlights) {
+        lines.push(`- ${item}`);
       }
       lines.push('');
     }
 
-    if (record.report.strengths.length > 0) {
-      lines.push('## 本次亮点', '');
-      for (const s of record.report.strengths) {
-        lines.push(`- ${s}`);
+    if (weaknesses.length > 0) {
+      lines.push('## 不足分析', '');
+      for (const item of weaknesses) {
+        lines.push(`- ${item}`);
       }
       lines.push('');
     }
 
-    if (record.report.improvements.length > 0) {
-      lines.push('## 分项改进与练习建议', '');
-      for (const item of record.report.improvements) {
-        lines.push(`### ${item.title}`);
-        if (item.questionRef) lines.push(`- 关联题目：${item.questionRef}`);
-        if (item.quote) lines.push(`- 原话引用：「${item.quote}」`);
-        if (item.evidence) lines.push(`- 诊断依据：${item.evidence}`);
-        if (item.practice) lines.push(`- 练习方法：${item.practice}`);
-        lines.push('');
+    if (suggestions.length > 0) {
+      lines.push('## 具体改进建议', '');
+      for (const item of suggestions) {
+        lines.push(`- ${item}`);
       }
+      lines.push('');
     }
   }
 
@@ -98,10 +131,24 @@ export function ReportScreen({
   onPracticeAgain,
   onBackToHistory,
 }: ReportScreenProps) {
-  const [showTranscript, setShowTranscript] = useState(!record.report);
+  const report = isValidReport(record.report) ? record.report : null;
+  const [showTranscript, setShowTranscript] = useState(!report);
   const role = ROLE_PRESETS[record.config.role];
   const diffLabel = getDifficultyLabel(record.config.difficulty);
-  const report = record.report;
+
+  const highlights =
+    report && Array.isArray(report.highlights) ? report.highlights : [];
+  const weaknesses =
+    report && Array.isArray(report.weaknesses) ? report.weaknesses : [];
+  const suggestions =
+    report && Array.isArray(report.suggestions) ? report.suggestions : [];
+
+  const headlineTitle =
+    suggestions[0] ||
+    weaknesses[0] ||
+    '本次评估已完成，请结合下方五维评分与问答回顾继续复盘。';
+  const headlineBasis =
+    weaknesses[0] && weaknesses[0] !== headlineTitle ? weaknesses[0] : '';
 
   const handleDownloadReport = () => {
     const content = buildMarkdownReport(record);
@@ -173,51 +220,44 @@ export function ReportScreen({
 
               <div className="report-headline-card">
                 <div className="report-headline-eyebrow">最值得优先改进</div>
-                <h1 className="report-headline-title">{report.headlineAdvice}</h1>
-                {report.headlineBasis && (
-                  <p className="report-headline-body">{report.headlineBasis}</p>
-                )}
-                {report.headlineNextStep && (
-                  <p className="report-headline-next">{report.headlineNextStep}</p>
+                <h1 className="report-headline-title">{headlineTitle}</h1>
+                {headlineBasis && (
+                  <p className="report-headline-body">{headlineBasis}</p>
                 )}
               </div>
             </div>
 
-            {report.dimensions.length > 0 && (
-              <div className="dimension-card">
-                <h2 className="section-eyebrow">五维成绩单</h2>
-                <div className="dimension-list">
-                  {report.dimensions.map((dim) => {
-                    const pct = Math.max(
-                      0,
-                      Math.min(100, Math.round((dim.score / Math.max(1, dim.maxScore)) * 100)),
-                    );
-                    return (
-                      <div key={dim.key} className="dimension-row">
-                        <span className="dimension-name">{dim.label}</span>
-                        <div className="dimension-track" aria-hidden="true">
-                          <div
-                            className="dimension-fill"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="dimension-score tabular-nums">
-                          {dim.score}
-                        </span>
+            <div className="dimension-card">
+              <h2 className="section-eyebrow">五维成绩单</h2>
+              <div className="dimension-list">
+                {SCORE_DIMENSIONS.map((dim) => {
+                  const score = report.scores[dim.key];
+                  const pct = Math.max(0, Math.min(100, Math.round(score)));
+                  return (
+                    <div key={dim.key} className="dimension-row">
+                      <span className="dimension-name">{dim.label}</span>
+                      <div className="dimension-track" aria-hidden="true">
+                        <div
+                          className="dimension-fill"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
-                    );
-                  })}
-                </div>
+                      <span className="dimension-score tabular-nums">
+                        {score}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
           </section>
 
-          {/* 亮点 */}
-          {report.strengths.length > 0 && (
+          {/* 亮点分析 */}
+          {highlights.length > 0 && (
             <section className="report-section">
-              <h2 className="section-eyebrow">本次亮点</h2>
+              <h2 className="section-eyebrow">亮点分析</h2>
               <ul className="strength-list">
-                {report.strengths.map((item, idx) => (
+                {highlights.map((item, idx) => (
                   <li key={idx} className="strength-item">
                     {item}
                   </li>
@@ -226,28 +266,29 @@ export function ReportScreen({
             </section>
           )}
 
-          {/* 第三层：依据与具体练习方法 */}
-          {report.improvements.length > 0 && (
+          {/* 不足分析 */}
+          {weaknesses.length > 0 && (
             <section className="report-section">
-              <h2 className="section-eyebrow">具体改进与练习方法</h2>
+              <h2 className="section-eyebrow">不足分析</h2>
+              <ul className="strength-list">
+                {weaknesses.map((item, idx) => (
+                  <li key={idx} className="strength-item">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* 具体改进建议 */}
+          {suggestions.length > 0 && (
+            <section className="report-section">
+              <h2 className="section-eyebrow">具体改进建议</h2>
               <div className="improvement-list">
-                {report.improvements.map((item) => (
-                  <div key={item.id} className="improvement-item">
-                    {item.questionRef && (
-                      <span className="improvement-ref">{item.questionRef}</span>
-                    )}
-                    <h3 className="improvement-title">{item.title}</h3>
-                    {item.quote && (
-                      <blockquote className="improvement-quote">
-                        回答原话：「{item.quote}」
-                      </blockquote>
-                    )}
-                    {item.evidence && (
-                      <p className="improvement-text">{item.evidence}</p>
-                    )}
-                    {item.practice && (
-                      <p className="improvement-text">{item.practice}</p>
-                    )}
+                {suggestions.map((item, idx) => (
+                  <div key={idx} className="improvement-item">
+                    <span className="improvement-ref">建议 {idx + 1}</span>
+                    <p className="improvement-text">{item}</p>
                   </div>
                 ))}
               </div>

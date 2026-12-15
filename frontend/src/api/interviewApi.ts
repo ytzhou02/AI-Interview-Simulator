@@ -1,12 +1,11 @@
 import type {
   AnswerResponse,
   AppMode,
-  DimensionScore,
   FaultSimulation,
-  ImprovementItem,
   InterviewConfig,
   InterviewMessage,
   InterviewReport,
+  ReportScores,
   StartSessionResponse,
 } from '../types/interview';
 import {
@@ -21,11 +20,31 @@ export interface ApiClientOptions {
   faults?: FaultSimulation;
 }
 
-const REQUEST_TIMEOUT_MS = 20000;
+const REQUEST_TIMEOUT_MS = 60000;
+const HEALTH_TIMEOUT_MS = 10000;
+
+const sessionTotalQuestions = new Map<string, number>();
+
+function unwrapEnvelope<T>(payload: unknown): T {
+  if (payload && typeof payload === 'object' && 'code' in payload) {
+    const envelope = payload as { code: unknown; msg?: unknown; data?: T };
+    if (envelope.code !== 0) {
+      const errMsg =
+        typeof envelope.msg === 'string' && envelope.msg.trim()
+          ? envelope.msg.trim()
+          : `接口返回错误（code=${String(envelope.code)}）`;
+      throw new Error(errMsg);
+    }
+    if ('data' in envelope) {
+      return envelope.data as T;
+    }
+  }
+  return payload as T;
+}
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
     const res = await fetch(url, {
@@ -40,9 +59,22 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
     if (!res.ok) {
       let detail = `服务返回异常状态（HTTP ${res.status}）`;
       try {
-        const errJson = (await res.json()) as { message?: string; detail?: string };
-        if (errJson.message || errJson.detail) {
-          detail = errJson.message || errJson.detail || detail;
+        const errJson = (await res.json()) as {
+          msg?: unknown;
+          message?: unknown;
+          detail?: unknown;
+        };
+        if (typeof errJson.msg === 'string' && errJson.msg.trim()) {
+          detail = errJson.msg.trim();
+        } else if (typeof errJson.message === 'string' && errJson.message.trim()) {
+          detail = errJson.message.trim();
+        } else if (typeof errJson.detail === 'string' && errJson.detail.trim()) {
+          detail = errJson.detail.trim();
+        } else if (Array.isArray(errJson.detail) && errJson.detail.length > 0) {
+          const first = errJson.detail[0] as { msg?: unknown };
+          if (typeof first?.msg === 'string' && first.msg.trim()) {
+            detail = first.msg.trim();
+          }
         }
       } catch {
         // 忽略非 JSON 错误体
@@ -50,7 +82,8 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
       throw new Error(detail);
     }
 
-    return (await res.json()) as T;
+    const payload = (await res.json()) as unknown;
+    return unwrapEnvelope<T>(payload);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new Error('请求超时，服务器暂未在规定时间内响应。');
@@ -60,7 +93,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
     }
     throw err;
   } finally {
-    window.clearTimeout(timer);
+    globalThis.clearTimeout(timer);
   }
 }
 
@@ -68,151 +101,120 @@ function cleanBaseUrl(raw: string): string {
   return raw.trim().replace(/\/+$/, '');
 }
 
+export interface HealthCheckResult {
+  ok: boolean;
+  status: string;
+  url: string;
+}
+
+export async function checkBackendHealth(
+  baseUrl: string,
+): Promise<HealthCheckResult> {
+  const base = cleanBaseUrl(baseUrl);
+  const url = `${base}/api/health`;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(
+    () => controller.abort(),
+    HEALTH_TIMEOUT_MS,
+  );
+
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      throw new Error(
+        `HTTP ${res.status}（请确认后端路由已改为 GET /api/health）`,
+      );
+    }
+
+    const payload = (await res.json()) as unknown;
+    const data = unwrapEnvelope<Record<string, unknown>>(payload);
+    const status =
+      data && typeof data === 'object' && typeof data.status === 'string'
+        ? data.status
+        : 'ok';
+
+    return { ok: status === 'ok', status, url };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('健康检查超时（10 秒未响应）。');
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        '无法连接到后端服务，请检查服务是否启动，以及后端 CORS 是否允许当前前端地址。',
+      );
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+function readValidScore(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function readStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 /**
- * 忠实解析后端报告字段；缺失字段绝不用示例分数补齐。
+ * 严格按 docs/接口约定.md 固定 8 字段解析后端评估报告；
+ * 评分字段缺失时报错提示，绝不用示例分数补齐。
  */
-function normalizeBackendReport(
+export function normalizeBackendReport(
   sessionId: string,
   raw: Record<string, unknown>,
 ): InterviewReport {
-  const overall =
-    typeof raw.overallScore === 'number'
-      ? raw.overallScore
-      : typeof raw.overall_score === 'number'
-        ? raw.overall_score
-        : typeof raw.score === 'number'
-          ? raw.score
-          : null;
-
-  const rawDims = Array.isArray(raw.dimensions)
-    ? raw.dimensions
-    : Array.isArray(raw.scores)
-      ? raw.scores
-      : [];
-
-  const dimensions: DimensionScore[] = rawDims
-    .map((item, idx): DimensionScore | null => {
-      if (!item || typeof item !== 'object') return null;
-      const obj = item as Record<string, unknown>;
-      const label =
-        typeof obj.label === 'string'
-          ? obj.label
-          : typeof obj.name === 'string'
-            ? obj.name
-            : null;
-      const score = typeof obj.score === 'number' ? obj.score : null;
-      if (!label || score === null) return null;
-      return {
-        key: typeof obj.key === 'string' ? obj.key : `dim-${idx}`,
-        label,
-        score,
-        maxScore: typeof obj.maxScore === 'number' ? obj.maxScore : 100,
-        note: typeof obj.note === 'string' ? obj.note : undefined,
-      };
-    })
-    .filter((d): d is DimensionScore => d !== null);
-
-  if (overall === null && dimensions.length === 0) {
-    throw new Error('后端返回的报告缺少评分数据，无法展示完整评估。');
+  const rawScores = raw.scores;
+  if (!rawScores || typeof rawScores !== 'object' || Array.isArray(rawScores)) {
+    throw new Error('后端返回的报告缺少五维评分数据，无法展示完整评估。');
   }
 
-  const computedOverall =
-    overall !== null
-      ? overall
-      : Math.round(
-          dimensions.reduce((s, d) => s + d.score, 0) / Math.max(1, dimensions.length),
-        );
+  const scoreMap = rawScores as Record<string, unknown>;
+  const technical = readValidScore(scoreMap.technical);
+  const depth = readValidScore(scoreMap.depth);
+  const logic = readValidScore(scoreMap.logic);
+  const job_match = readValidScore(scoreMap.job_match);
+  const communication = readValidScore(scoreMap.communication);
 
-  const rawStrengths = Array.isArray(raw.strengths)
-    ? raw.strengths.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-    : [];
+  if (
+    technical === null ||
+    depth === null ||
+    logic === null ||
+    job_match === null ||
+    communication === null
+  ) {
+    throw new Error('后端返回的报告五维评分不完整，无法展示完整评估。');
+  }
 
-  const rawImps = Array.isArray(raw.improvements)
-    ? raw.improvements
-    : Array.isArray(raw.suggestions)
-      ? raw.suggestions
-      : [];
+  const scores: ReportScores = {
+    technical,
+    depth,
+    logic,
+    job_match,
+    communication,
+  };
 
-  const improvements: ImprovementItem[] = rawImps
-    .map((item, idx): ImprovementItem | null => {
-      if (typeof item === 'string' && item.trim()) {
-        return {
-          id: `b-imp-${idx}`,
-          title: item.trim(),
-          practice: '',
-        };
-      }
-      if (item && typeof item === 'object') {
-        const obj = item as Record<string, unknown>;
-        const title =
-          typeof obj.title === 'string'
-            ? obj.title
-            : typeof obj.suggestion === 'string'
-              ? obj.suggestion
-              : '';
-        const practice =
-          typeof obj.practice === 'string'
-            ? obj.practice
-            : typeof obj.action === 'string'
-              ? obj.action
-              : '';
-        if (!title && !practice) return null;
-        return {
-          id: `b-imp-${idx}`,
-          title: title || practice,
-          evidence: typeof obj.evidence === 'string' ? obj.evidence : undefined,
-          quote: typeof obj.quote === 'string' ? obj.quote : undefined,
-          questionRef:
-            typeof obj.questionRef === 'string'
-              ? obj.questionRef
-              : typeof obj.question_ref === 'string'
-                ? obj.question_ref
-                : undefined,
-          practice,
-        };
-      }
-      return null;
-    })
-    .filter((x): x is ImprovementItem => x !== null);
-
-  const summaryText =
-    typeof raw.summary === 'string'
-      ? raw.summary
-      : typeof raw.comment === 'string'
-        ? raw.comment
-        : '';
-
-  const headlineAdvice =
-    typeof raw.headlineAdvice === 'string'
-      ? raw.headlineAdvice
-      : typeof raw.headline_advice === 'string'
-        ? raw.headline_advice
-        : improvements[0]?.title || summaryText || '后端暂未返回具体改进结论，请结合下方问答回顾复盘。';
-
-  const headlineBasis =
-    typeof raw.headlineBasis === 'string'
-      ? raw.headlineBasis
-      : typeof raw.headline_basis === 'string'
-        ? raw.headline_basis
-        : improvements[0]?.evidence || summaryText || '';
-
-  const headlineNextStep =
-    typeof raw.headlineNextStep === 'string'
-      ? raw.headlineNextStep
-      : typeof raw.headline_next_step === 'string'
-        ? raw.headline_next_step
-        : improvements[0]?.practice || '';
+  const overallScore = Math.round(
+    (technical + depth + logic + job_match + communication) / 5,
+  );
 
   return {
     sessionId,
-    overallScore: computedOverall,
-    headlineAdvice,
-    headlineBasis,
-    headlineNextStep,
-    dimensions,
-    strengths: rawStrengths,
-    improvements,
-    rawSummary: summaryText || undefined,
+    scores,
+    overallScore,
+    highlights: readStringList(raw.highlights),
+    weaknesses: readStringList(raw.weaknesses),
+    suggestions: readStringList(raw.suggestions),
     isDemoReport: false,
     generatedAt: Date.now(),
   };
@@ -227,26 +229,31 @@ export async function startInterview(
   }
 
   const base = cleanBaseUrl(options.baseUrl);
-  const raw = await postJson<Record<string, unknown>>(`${base}/start`, {
+  const raw = await postJson<Record<string, unknown>>(`${base}/api/interviews`, {
     role: config.role,
     difficulty: config.difficulty,
     questionCount: config.questionCount,
-    question_count: config.questionCount,
   });
 
-  const sessionId = String(raw.sessionId ?? raw.session_id ?? `api_${Date.now()}`);
-  const question = String(raw.question ?? raw.reply ?? raw.message ?? '').trim();
-  if (!question) {
-    throw new Error('后端未返回开场题目，请检查 /start 接口返回格式。');
+  const sessionId =
+    typeof raw?.session_id === 'string' ? raw.session_id.trim() : '';
+  const question =
+    typeof raw?.opening_question === 'string' ? raw.opening_question.trim() : '';
+
+  if (!sessionId || !question) {
+    throw new Error(
+      '后端未返回有效的会话编号或开场题目，请检查 /api/interviews 接口返回格式。',
+    );
   }
+
+  sessionTotalQuestions.set(sessionId, config.questionCount);
 
   return {
     sessionId,
-    questionId: String(raw.questionId ?? raw.question_id ?? 'q-1'),
+    questionId: 'q-1',
     question,
-    mainQuestionIndex: Number(raw.mainQuestionIndex ?? raw.main_question_index ?? 1),
-    totalQuestions: Number(raw.totalQuestions ?? raw.total_questions ?? config.questionCount),
-    summary: typeof raw.summary === 'string' ? raw.summary : undefined,
+    mainQuestionIndex: 1,
+    totalQuestions: config.questionCount,
   };
 }
 
@@ -267,40 +274,43 @@ export async function submitAnswer(
     return demoSubmitAnswer(params.sessionId, params.answer);
   }
 
-  const base = cleanBaseUrl(options.baseUrl);
-  const raw = await postJson<Record<string, unknown>>(`${base}/answer`, {
-    sessionId: params.sessionId,
-    session_id: params.sessionId,
-    questionId: params.questionId,
-    question_id: params.questionId,
-    answer: params.answer,
-  });
+  const message = params.answer.trim();
+  if (!message) {
+    throw new Error('回答内容不能为空，请输入后再发送。');
+  }
 
-  const shouldFinish = Boolean(raw.shouldFinish ?? raw.should_finish ?? raw.finished ?? false);
-  const reply = String(raw.reply ?? raw.question ?? raw.message ?? '').trim();
+  const base = cleanBaseUrl(options.baseUrl);
+  const raw = await postJson<Record<string, unknown>>(
+    `${base}/api/interviews/${encodeURIComponent(params.sessionId)}/messages`,
+    {
+      message,
+    },
+  );
+
+  const shouldFinish = Boolean(raw?.should_finish ?? false);
+  const reply = typeof raw?.reply === 'string' ? raw.reply.trim() : '';
+  const turnCount =
+    typeof raw?.turn_count === 'number' && Number.isFinite(raw.turn_count)
+      ? raw.turn_count
+      : undefined;
 
   if (!shouldFinish && !reply) {
     throw new Error('后端未返回下一轮提问内容，请稍后重试。');
   }
 
+  const totalQuestions = sessionTotalQuestions.get(params.sessionId) ?? 5;
+  const mainQuestionIndex =
+    turnCount !== undefined
+      ? Math.min(totalQuestions, Math.max(1, turnCount + 1))
+      : 1;
+
   return {
-    questionId:
-      typeof raw.questionId === 'string'
-        ? raw.questionId
-        : typeof raw.question_id === 'string'
-          ? raw.question_id
-          : undefined,
+    questionId: turnCount !== undefined ? `q-${turnCount + 1}` : undefined,
     reply: reply || undefined,
-    isFollowUp: Boolean(raw.isFollowUp ?? raw.is_follow_up ?? false),
-    mainQuestionIndex: Number(raw.mainQuestionIndex ?? raw.main_question_index ?? 1),
-    totalQuestions: Number(raw.totalQuestions ?? raw.total_questions ?? 4),
-    quotedExcerpt:
-      typeof raw.quotedExcerpt === 'string'
-        ? raw.quotedExcerpt
-        : typeof raw.quoted_excerpt === 'string'
-          ? raw.quoted_excerpt
-          : undefined,
-    summary: typeof raw.summary === 'string' ? raw.summary : undefined,
+    isFollowUp: false,
+    mainQuestionIndex,
+    totalQuestions,
+    turnCount,
     shouldFinish,
   };
 }
@@ -315,7 +325,9 @@ export async function finishInterview(
 ): Promise<InterviewReport> {
   if (options.faults?.failNextReport) {
     await new Promise((r) => setTimeout(r, 450));
-    throw new Error('评估报告暂时未能生成，服务器返回为空。请重新获取报告，本场问答已完整保留。');
+    throw new Error(
+      '评估报告暂时未能生成，服务器返回为空。请重新获取报告，本场问答已完整保留。',
+    );
   }
 
   if (options.mode === 'demo') {
@@ -323,15 +335,14 @@ export async function finishInterview(
   }
 
   const base = cleanBaseUrl(options.baseUrl);
-  const raw = await postJson<Record<string, unknown>>(`${base}/finish`, {
-    sessionId: params.sessionId,
-    session_id: params.sessionId,
-  });
+  const raw = await postJson<Record<string, unknown>>(
+    `${base}/api/interviews/${encodeURIComponent(params.sessionId)}/report`,
+    {},
+  );
 
-  const payload =
-    raw.report && typeof raw.report === 'object'
-      ? (raw.report as Record<string, unknown>)
-      : raw;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('后端返回的评估报告格式异常，请稍后重试。');
+  }
 
-  return normalizeBackendReport(params.sessionId, payload);
+  return normalizeBackendReport(params.sessionId, raw);
 }

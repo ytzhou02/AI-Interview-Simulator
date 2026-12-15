@@ -3,7 +3,7 @@
 > 本目录是「AI 模拟面试与能力提升软件」的**本地知识库资料**，对应赛题第六章「提交材料 · 本地知识库资料」与第七章第 3 项「README 须标注材料路径」。
 > 维护人：郑天琪（题库与知识库）｜ 版本：v1.0 ｜ 更新：2026-12-14
 >
-> **状态说明（重要）**：本目录（`data/v2/`）是**候选升级版，尚未生效**。当前后端实际使用的题库仍是 `/data` 下的 `java_backend.txt` / `web_frontend.txt`。本组 v2 文件采用全新字段结构（must_hit / bonus_hit / wrong_traps / followups / score_anchor），**须经后端确认可解析后，才替换旧版接入**。生效前请勿直接使用。
+> **状态说明（重要）**：本目录（`data/v2/`）为**历史候选稿，不再作为正式题库**。正式题库以[接口约定](../docs/接口约定.md)与 `data/questions_java_backend.json`、`data/questions_web_frontend.json` 为准，字段固定为 8 项（`id` / `type` / `topic` / `difficulty` / `question` / `keywords` / `reference_answer` / `follow_up`）。本目录的 `must_hit` / `bonus_hit` / `wrong_traps` / `followups` / `score_anchor` 结构仅作资料留存，后端不再解析。
 
 ---
 
@@ -88,5 +88,6 @@ highlights / gaps / suggestions[] / match / next_session_plan
 | v0.5 | 2026-12-14 | 新增岗位能力模型与评分规范；Java 题库改为结构化，补优秀回答范例、评分锚点、追问链 | 郑天琪 |
 | v1.0 | 2026-12-14 | 新增题库优化建议清单（40 题审查 + 两岗差异化对照 + 创新点子 + 自检表）；补本索引文件 | 郑天琪 |
 | v1.1 | 2026-12-14 | 按清单落地：Java 题库升 2.1（补 9 道八股题的反套路变形题、修正树化阈值表述）；新建 Web 前端题库 v2（20 题结构化，工程化与 TypeScript 补位，居中题降级为追问）；README 补字段与路径 | 郑天琪 |
+| v1.2 | 2026-12-15 | 正式题库改为 `data/questions_*.json`（8 字段），本目录标注为历史候选稿 | 周宇涛 |
 
 > 版本规则：`v0.x` 结构未定可大改；`v1.0` 之后只改内容不改字段（改字段会导致后端解析失败）。

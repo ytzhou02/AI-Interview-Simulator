@@ -44,7 +44,7 @@ uvicorn main:app --reload
 ```
 
 启动后可访问 `http://127.0.0.1:8000/docs` 查看自动生成的接口文档。
-健康检查：当前代码路径为 `GET /health`，按 `docs/改动清单.md` 将统一调整为 `GET /api/health`。
+健康检查：`GET /api/health`，返回统一格式 `{code, msg, data}`。
 
 ### 前端（React + Vite）
 
@@ -67,7 +67,7 @@ npm run dev
 
 - 已完成仓库初始化、目录结构划分与过程文档初版。
 - 已完成前后端 MVP 初版：React + Vite + TypeScript 前端；FastAPI 后端（含 DeepSeek 调用与会话管理）。
-- 已完成题库初稿：Java 后端、Web 前端各 20 题（`data/java_backend.txt`、`data/web_frontend.txt`），结构化 v2 版本见 `data/v2/`；正式 `data/questions_*.json` 待定稿。
-- 已完成联调前代码与文档审查，整改项见 `docs/改动清单.md`；当前正在按 `docs/接口约定.md` 推进前后端接口联调。
+- 已完成题库定稿：Java 后端、Web 前端各 20 题，正式文件为 `data/questions_java_backend.json`、`data/questions_web_frontend.json`（8 字段，题型分布 12/3/2/3）；`data/v2/` 为历史候选稿，仅作资料留存。
+- 已完成前后端联调：最小文字面试闭环（health → 创建面试 → 多轮问答 → `should_finish` → 五维报告）在 API 模式下跑通，验收记录见 `docs/测试记录.md`，证据截图见 `docs/evidence/`，代码快照打 tag `v0.9-demo`。
 
 - Git 仓库：https://github.com/ytzhou02/AI-Interview-Simulator

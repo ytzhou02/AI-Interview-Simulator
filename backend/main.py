@@ -102,8 +102,8 @@ class Scores(BaseModel):
 class Report(BaseModel):
     """只序列化约定的字段，忽略模型额外返回的总分等内容。"""
     scores: Scores
-    highlights: list[Text] = Field(min_length=2, max_length=3)
-    weaknesses: list[Text] = Field(min_length=2, max_length=3)
+    highlights: list[Text] = Field(min_length=1, max_length=3)
+    weaknesses: list[Text] = Field(min_length=1, max_length=3)
     suggestions: list[Text] = Field(min_length=1)
 
 

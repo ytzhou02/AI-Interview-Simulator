@@ -74,7 +74,7 @@ highlights / gaps / suggestions[] / match / next_session_plan
 | 赛题要求的材料 | 仓库路径 | 状态 |
 |---|---|---|
 | 项目源代码 | `src/`（前端 + 后端） | 由前后端同学填写 |
-| 本地知识库资料 | 当前生效：`/data`（txt 题库）；候选升级：`/data/v2/`（本目录，待后端确认字段后启用） | 已就位 |
+| 本地知识库资料 | 正式题库：`data/questions_java_backend.json`、`data/questions_web_frontend.json`；`/data/v2/`（本目录）为历史候选稿，仅作资料留存 | 已就位 |
 | 工程开发过程文档 | `docs/`（需求、设计、测试、分工） | 由文档同学填写 |
 | Git 远程仓库链接 | README 顶部 | 已填写 |
 

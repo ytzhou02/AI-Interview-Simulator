@@ -1,0 +1,102 @@
+# RAG 检索离线验证记录
+
+> 采集时间：2026-12-16 ｜ 采集人：周宇涛 ｜ 代码基线：`main` @ `b6fc614`（后端检索代码此后未再变动）
+> 目的：接口响应与页面都看不到 `retrieve()` 的命中结果，本记录用离线直调方式证明检索层实际返回哪些 chunk、注入多少字符，作为 12/16「智能追问 + 轻量 RAG」的检索层证据。
+
+## 一、执行方式
+
+- 工作目录：`backend/`
+- 解释器：`backend/.venv/Scripts/python.exe`（pydantic 依赖装在该虚拟环境内）
+- 命令：
+
+```
+.\.venv\Scripts\python.exe rag_probe.py
+```
+
+- `rag_probe.py` 为仓库外临时脚本（不提交 Git），内容如下，可复制到 `backend/` 下原样复现：
+
+```python
+import re
+import sys
+
+sys.path.insert(0, r"<仓库根目录>\backend")
+from retrieval import load_chunks, retrieve, terms
+
+
+def score_of(chunk, answer, q_words, tech_words):
+    hits = sum(1 for kw in chunk.keywords if kw.strip() and kw.casefold() in answer)
+    topic = 1 if chunk.topic and chunk.topic.casefold() in answer else 0
+    overlap = len(q_words & terms(chunk.text))
+    title = chunk.text.split("\n", 1)[0].casefold()
+    title_hits = sum(word in title for word in tech_words)
+    return 5 * hits + 3 * topic + 4 * title_hits + overlap
+
+
+cases = [
+    ("java_backend", "java_001",
+     "HashMap 线程不安全是因为并发扩容会形成环形链表，我在项目里用过 ConcurrentHashMap 做本地缓存"),
+    ("java_backend", "java_004",
+     "线程池我会先看任务是 CPU 密集还是 IO 密集，核心线程数按 2N 或 2N+1 设，队列用有界队列防止堆积"),
+    ("web_frontend", "web_009",
+     "从输入 URL 开始先做 DNS 解析，再建 TCP 连接发 HTTP 请求，浏览器解析 HTML 建 DOM，然后布局绘制"),
+]
+
+for role, opening, answer in cases:
+    chunks = load_chunks(role)
+    got = retrieve(chunks, answer, opening)
+    q = answer.casefold()
+    q_words = terms(q)
+    tech_words = set(re.findall(r"[a-z][a-z0-9_]+", q))
+    print(f"== 岗位={role} 开场题={opening} 知识库chunk数={len(chunks)}")
+    print(f"   检索命中 {len(got)} 个，注入字符数 {sum(len(c.text) for c in got)}")
+    for chunk in got:
+        if chunk.question_id == opening:
+            tag = "开场题(保底保留)"
+        else:
+            tag = f"score={score_of(chunk, q, q_words, tech_words)}"
+        print(f"   - {chunk.question_id} topic={chunk.topic} [{tag}] {chunk.text.splitlines()[0][:38]}")
+    print()
+```
+
+- 说明：`score_of` 只是在脚本里按 `backend/retrieval.py` 同一公式复算分数用于展示，不参与后端运行。
+
+## 二、原始输出
+
+```
+== 岗位=java_backend 开场题=java_001 知识库chunk数=20
+   检索命中 3 个，注入字符数 1850
+   - java_001 topic=Java基础 [开场题(保底保留)] 题目：== 和 equals 有什么区别？为什么重写 equals 一定要重
+   - java_002 topic=Java集合 [score=38] 题目：HashMap 的底层结构是什么？什么时候扩容？为什么线程不安全？
+   - java_003 topic=Java集合 [score=28] 题目：ConcurrentHashMap 在 JDK7 和 JDK8 的实现
+
+== 岗位=java_backend 开场题=java_004 知识库chunk数=20
+   检索命中 3 个，注入字符数 1628
+   - java_004 topic=Java并发 [开场题(保底保留)] 题目：线程池的核心参数有哪些？任务提交后的执行流程？线程数怎么设？
+   - java_016 topic=线上故障 [score=18] 题目：线上接口突然大面积变慢甚至超时，你怎么排查？
+   - java_014 topic=问题排查 [score=14] 题目：讲一个你排查过的最难的 bug，你是怎么定位的？
+
+== 岗位=web_frontend 开场题=web_009 知识库chunk数=20
+   检索命中 3 个，注入字符数 1466
+   - web_009 topic=浏览器 [开场题(保底保留)] 题目：从输入 URL 到页面显示，中间发生了什么？
+   - web_010 topic=浏览器 [score=15] 题目：强缓存和协商缓存有什么区别？
+   - web_008 topic=浏览器 [score=14] 题目：什么是跨域？有哪些解决方式？
+```
+
+## 三、结论
+
+1. 检索层按岗位加载正常，两个岗位各 20 个 chunk，命中结构稳定为「开场题保底 1 个 + 最多 2 个相关片段，合计 3 个」，与 `docs/接口约定.md` 第 5 节一致。
+2. 单轮注入体量 1466–1850 字符（约 800–1000 tokens），叠加 60 秒超时仍有余量。
+3. 相关性分档明显：
+   - `java_001`（HashMap 并发）精准命中 `java_002`、`java_003`，属强命中；
+   - `web_009`（浏览器渲染）命中同 topic 的缓存、跨域两题，属同主题但偏泛；
+   - `java_004`（线程池）命中 `java_016`、`java_014` 两道排查题，主要靠字符重合得分，属弱命中。
+4. 弱命中是关键词 + 字符重合方案的已知短板，与 `docs/知识库设计说明.md` 第 7 节「关键词 vs 向量」的判断吻合，列入后续优化项（题库扩容或引入向量检索）。
+
+## 四、局限
+
+- 本记录只证明 `load_chunks` / `retrieve` 的返回，不等价于 `POST /api/interviews/{session_id}/messages` 链路中 prompt 确实带上了这些片段；接口链路证据由「知识库降级对照」补齐（改名前后的追问差异 + 后端 `无法加载 kb_*.json，使用面试上下文追问` 日志）。
+- 检索结果依赖候选人回答文本，本记录固定三条回答，不代表所有回答的命中质量。
+
+## 五、与后续证据的编号关系
+
+- 本文件占用 `05`，后续 12/16 截图顺延为：`06-followup-*.jpg`（追问质量）、`07-rag-degrade.jpg`（降级对照）、`08-report-502.jpg`（如复现）。

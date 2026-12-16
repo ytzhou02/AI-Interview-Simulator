@@ -1,0 +1,21 @@
+【12/16 知识库降级 验收证据（接口链路实测）】
+代码基线：main @ 88752d0
+目的：验证 data/rag/kb_{role}.json 缺失或解析失败时，追问降级为「仅用面试上下文」，不返回 5xx。
+
+执行步骤与结果：
+STEP1: 临时改名 data/rag/kb_java_backend.json -> kb_java_backend.json.bak（模拟知识库缺失）
+STEP2: 新建 java_backend 会话（questionCount=3, difficulty=basic）
+  create status=200
+  create body={"code":0,"msg":"ok","data":{"session_id":"bda627ec-40f7-4595-9f7d-b5e511e3b715","role":"java_backend","opening_question":"== 和 equals 有什么区别？为什么重写 equals 一定要重写 hashCode？"}}
+STEP3: 知识库缺失状态下发送 1 条回答（HashMap 扩容与线程不安全）
+  status=200 seconds=3.26
+  body={"code":0,"msg":"ok","data":{"reply":"在 HashMap 扩容时，如果两个 key 的 hashCode 不同，它们在新数组里一定会落到不同的下标吗？","turn_count":1,"should_finish":false}}
+STEP4: 已还原 kb_java_backend.json（用 finally 保证还原）
+restored=True leftover_bak=False
+还原后 git status 无改动（工作区干净）
+
+后端日志对应行（uvicorn 控制台）：
+WARNING:root:无法加载 kb_java_backend.json，使用面试上下文追问 (FileNotFoundError)
+INFO:     127.0.0.1:62254 - "POST /api/interviews/bda627ec-40f7-4595-9f7d-b5e511e3b715/messages HTTP/1.1" 200 OK
+
+结论：知识库缺失时返回 200、追问照常生成（沿候选人回答继续追问 HashMap 下标），日志有 WARNING 级降级提示，数据文件已还原。

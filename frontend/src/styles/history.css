@@ -104,23 +104,7 @@
    桌面双栏档案视图（复用面试页左灰右白分界线体系）
    ========================================================================== */
 .history-split-shell {
-  flex: 1;
-  height: 100%;
-  max-width: none;
-  padding: 0;
-  grid-template-columns: var(--split-boundary) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  min-height: 0;
-  overflow: hidden;
-}
-
-.history-split-left {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  border-right-color: var(--border-control);
+  --pane-sidebar-width: var(--history-sidebar-width);
 }
 
 /* 与右侧 .history-review-bar 同为 58px，底部分隔线左右贯通对齐 */
@@ -135,7 +119,7 @@
 
 .history-sidebar-header-inner,
 .history-sidebar-list {
-  width: calc(var(--sidebar-width) - 20px);
+  width: calc(var(--pane-sidebar-width) - 20px);
   margin-left: auto;
 }
 

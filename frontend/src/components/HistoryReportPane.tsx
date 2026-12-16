@@ -87,11 +87,7 @@ export function HistoryReportPane({
             />
 
             {activeSection === 'evaluation' ? (
-              <ReportEvaluationBody
-                record={record}
-                reportError={null}
-                isRetryingReport={false}
-              />
+              <ReportEvaluationBody record={record} />
             ) : (
               <section
                 className="history-transcript-section"

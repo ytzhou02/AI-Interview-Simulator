@@ -245,9 +245,10 @@
 }
 
 .report-error-title {
-  font-family: var(--font-serif);
-  font-size: 22px;
+  font-family: var(--font-sans);
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--ink-primary);
 }
 

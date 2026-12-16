@@ -16,6 +16,7 @@
   --ink-body: #2b2b2b;
   --ink-secondary: #5e5e5e;
   --ink-muted: #737373;
+  --ink-placeholder: #a3a3a3;
   --ink-inverse: #ffffff;
 
   /* 线条与边界 */
@@ -53,6 +54,7 @@
   --container-max: 1200px;
   --container-pad-x: 28px;
   --sidebar-width: 296px;
+  --history-sidebar-width: 248px;
   --reading-max: 660px;
 
   /* 圆角与动效 */

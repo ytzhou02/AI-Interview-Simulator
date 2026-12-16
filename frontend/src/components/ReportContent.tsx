@@ -36,27 +36,25 @@ export function ReportHeaderMeta({
 
 interface ReportEvaluationBodyProps {
   record: InterviewRecord;
-  reportError: string | null;
-  isRetryingReport: boolean;
+  reportError?: string | null;
+  isRetryingReport?: boolean;
   onRetryReport?: () => void;
 }
 
 export function ReportEvaluationBody({
   record,
-  reportError,
-  isRetryingReport,
+  reportError = null,
+  isRetryingReport = false,
   onRetryReport,
 }: ReportEvaluationBodyProps) {
   const report = isValidReport(record.report) ? record.report : null;
 
   if (!report) {
+    const errorDetail = reportError?.trim();
     return (
       <section className="report-error-panel" role="alert">
         <h1 className="report-error-title">暂时未能获取评估报告</h1>
-        <p className="report-error-desc">
-          {reportError ||
-            '后端未返回评估报告数据。为避免误导，此处不会填充示例分数。'}
-        </p>
+        {errorDetail && <p className="report-error-desc">{errorDetail}</p>}
         {onRetryReport && (
           <div className="report-error-actions">
             <button

@@ -1,26 +1,6 @@
 /* ==========================================================================
    面试进行页 — 左栏进度目录、右侧对话流、富文本排版与底部统一输入区
    ========================================================================== */
-.interview-shell {
-  flex: 1;
-  height: 100%;
-  max-width: none;
-  padding: 0;
-  grid-template-columns: var(--split-boundary) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  min-height: 0;
-  overflow: hidden;
-}
-
-.interview-left {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  border-right-color: var(--border-control);
-}
-
 .interview-left-scroll {
   flex: 1;
   min-height: 0;
@@ -34,7 +14,7 @@
 }
 
 .interview-left-inner {
-  width: calc(var(--sidebar-width) - 28px);
+  width: calc(var(--pane-sidebar-width) - 28px);
   margin-left: auto;
 }
 
@@ -572,7 +552,8 @@
 }
 
 .composer-textarea::placeholder {
-  color: var(--ink-muted);
+  color: var(--ink-placeholder);
+  opacity: 1;
 }
 
 .composer-textarea:focus-visible {
@@ -659,11 +640,6 @@
 }
 
 @media (max-width: 860px) {
-  .interview-shell {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0;
-  }
-
   .interview-left {
     display: none;
   }

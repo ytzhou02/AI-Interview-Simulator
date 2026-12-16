@@ -338,32 +338,34 @@
 .app-frame.is-viewport-locked .app-main {
   min-height: 0;
   overflow: hidden;
-  /* 桌面进行页：左浅灰 (#F2F2F2) + 右纯白 (#FFFFFF) 双区，分界线由布局变量派生 */
-  --split-boundary: max(
-    calc(50% - var(--container-max) / 2 + var(--container-pad-x) + var(--sidebar-width)),
-    calc(var(--container-pad-x) + var(--sidebar-width))
-  );
-  background: linear-gradient(
-    to right,
-    var(--bg-sidebar) var(--split-boundary),
-    var(--bg-paper) var(--split-boundary)
-  );
 }
 
+/* 桌面分栏壳层：左浅灰 (#F2F2F2) + 右纯白 (#FFFFFF)，分界线由侧栏宽度变量派生 */
 .split-shell {
+  --pane-sidebar-width: var(--sidebar-width);
+  --split-boundary: max(
+    calc(50% - var(--container-max) / 2 + var(--container-pad-x) + var(--pane-sidebar-width)),
+    calc(var(--container-pad-x) + var(--pane-sidebar-width))
+  );
   width: 100%;
-  max-width: var(--container-max);
-  margin: 0 auto;
-  padding: 0 var(--container-pad-x);
   flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--split-boundary) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
 }
 
 .left-rail {
-  padding: 40px 28px 40px 0;
-  border-right: 1px solid var(--border-hairline);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-sidebar);
+  border-right: 1px solid var(--border-control);
 }
 
 /* 通用分段控件（Segmented Control）：全宽均分、滑块式指示器 */
@@ -621,12 +623,7 @@
   }
 
   .split-shell {
-    padding: 0 18px;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app-frame.is-viewport-locked .app-main {
-    background: var(--bg-paper);
   }
 }
 

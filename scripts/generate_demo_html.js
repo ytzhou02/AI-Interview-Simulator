@@ -1,10 +1,12 @@
-// 生成检索演示 HTML（内联 kb 数据，file:// 双击即可打开，无 CORS 问题）
+// 生成 docs/RAG检索演示.html（内联 kb 数据，file:// 双击即可打开，无 CORS 问题）
 const fs = require('fs');
 const path = require('path');
-const ROOT = __dirname;
+// 兼容脚本位于仓库根目录或 scripts/ 两种位置：自动推导项目根
+const ROOT = path.basename(__dirname) === 'scripts' ? path.resolve(__dirname, '..') : __dirname;
+const KB_DIR = path.join(ROOT, 'data', 'rag');
 
-const java = JSON.parse(fs.readFileSync(path.join(ROOT, 'kb_java_backend.json'), 'utf8'));
-const web = JSON.parse(fs.readFileSync(path.join(ROOT, 'kb_web_frontend.json'), 'utf8'));
+const java = JSON.parse(fs.readFileSync(path.join(KB_DIR, 'kb_java_backend.json'), 'utf8'));
+const web = JSON.parse(fs.readFileSync(path.join(KB_DIR, 'kb_web_frontend.json'), 'utf8'));
 const chunks = [...java.chunks.map((c) => ({ ...c, role: 'java_backend' })), ...web.chunks.map((c) => ({ ...c, role: 'web_frontend' }))];
 
 const dataJs = `window.KB_CHUNKS = ${JSON.stringify(chunks)};`;
@@ -98,5 +100,5 @@ document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')d
 </body>
 </html>`;
 
-fs.writeFileSync(path.join(ROOT, 'RAG检索演示.html'), html, 'utf8');
-console.log('✅ 已生成 RAG检索演示.html（双击即可用浏览器打开）');
+fs.writeFileSync(path.join(ROOT, 'docs', 'RAG检索演示.html'), html, 'utf8');
+console.log('✅ 已生成 docs/RAG检索演示.html（双击即可用浏览器打开）');

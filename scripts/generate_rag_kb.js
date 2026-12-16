@@ -1,13 +1,15 @@
 // RAG 知识库生成脚本：questions_*.json → kb_*.json
 // 输入：data/questions_java_backend.json、data/questions_web_frontend.json（只读，不改）
-// 输出：kb_java_backend.json、kb_web_frontend.json（7 字段，一题一块，text 拼接）
+// 输出：data/rag/kb_java_backend.json、data/rag/kb_web_frontend.json（7 字段，一题一块，text 拼接）
 // 同时执行 8 项校验
 
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = __dirname;
+// 兼容脚本位于仓库根目录或 scripts/ 两种位置：自动推导项目根
+const ROOT = path.basename(__dirname) === 'scripts' ? path.resolve(__dirname, '..') : __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
+const KB_DIR = path.join(DATA_DIR, 'rag');
 
 function buildChunk(q, rolePrefix, index) {
   const num = String(index + 1).padStart(3, '0');
@@ -94,9 +96,10 @@ function validate(out, inputData, role) {
 }
 
 // ---------- 主流程 ----------
+fs.mkdirSync(KB_DIR, { recursive: true });
 const jobs = [
-  { input: path.join(DATA_DIR, 'questions_java_backend.json'), role: 'java_backend', prefix: 'java', output: path.join(ROOT, 'kb_java_backend.json') },
-  { input: path.join(DATA_DIR, 'questions_web_frontend.json'), role: 'web_frontend', prefix: 'web', output: path.join(ROOT, 'kb_web_frontend.json') },
+  { input: path.join(DATA_DIR, 'questions_java_backend.json'), role: 'java_backend', prefix: 'java', output: path.join(KB_DIR, 'kb_java_backend.json') },
+  { input: path.join(DATA_DIR, 'questions_web_frontend.json'), role: 'web_frontend', prefix: 'web', output: path.join(KB_DIR, 'kb_web_frontend.json') },
 ];
 
 console.log('========== 生成 ==========');

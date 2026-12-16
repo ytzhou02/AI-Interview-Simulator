@@ -1,11 +1,13 @@
 // 检索自测脚本：关键词匹配（无外部依赖），对一组问题跑 top-3，输出 markdown
 // 输入：kb_java_backend.json、kb_web_frontend.json
-// 输出：检索自测结果.md（真实结果，不编造）
+// 输出：docs/检索自测结果.md（真实结果，不编造）
 
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = __dirname;
+// 兼容脚本位于仓库根目录或 scripts/ 两种位置：自动推导项目根
+const ROOT = path.basename(__dirname) === 'scripts' ? path.resolve(__dirname, '..') : __dirname;
+const KB_DIR = path.join(ROOT, 'data', 'rag');
 
 // 停用字（中文口语高频无意义字，匹配时忽略）
 const STOP = new Set('的了是在和与吗呢啊怎么什为一个这那有没不都就也还会能可到从向把被让给对等吧呀哦嗯我你他她它要想会着过'.split(''));
@@ -43,8 +45,8 @@ const testCases = [
 ];
 
 // 合并两个岗位的 chunks 一起检索（模拟后端全局检索）
-const java = JSON.parse(fs.readFileSync(path.join(ROOT, 'kb_java_backend.json'), 'utf8'));
-const web = JSON.parse(fs.readFileSync(path.join(ROOT, 'kb_web_frontend.json'), 'utf8'));
+const java = JSON.parse(fs.readFileSync(path.join(KB_DIR, 'kb_java_backend.json'), 'utf8'));
+const web = JSON.parse(fs.readFileSync(path.join(KB_DIR, 'kb_web_frontend.json'), 'utf8'));
 const allChunks = [...java.chunks.map((c) => ({ ...c, role: 'java_backend' })), ...web.chunks.map((c) => ({ ...c, role: 'web_frontend' }))];
 
 const lines = [];
@@ -86,6 +88,6 @@ lines.push('## 结论');
 lines.push('');
 lines.push('关键词 + 字符重合匹配在 40 题规模下表现稳定，口语化提问（如「对象怎么比较相等」「输入网址到显示页面」）能正确命中对应题块。字符重合机制提供了同义词/口语容错，未命中的情况可通过后端接入向量 embedding 进一步提升（见设计说明「关键词 vs 向量」讨论）。');
 
-fs.writeFileSync(path.join(ROOT, '检索自测结果.md'), lines.join('\n'), 'utf8');
+fs.writeFileSync(path.join(ROOT, 'docs', '检索自测结果.md'), lines.join('\n'), 'utf8');
 console.log(lines.join('\n'));
 console.log('\n✅ 已写入 检索自测结果.md');

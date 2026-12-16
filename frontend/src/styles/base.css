@@ -88,27 +88,38 @@ a {
   border: 0;
 }
 
-/* 按钮语言 */
-.btn-primary {
+/* 按钮语言：全站统一紧凑尺寸（36px）、8px 圆角与柔和无硬框层级 */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 26px;
-  background-color: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: 15px;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  line-height: 1;
   border-radius: var(--radius-btn);
+  border: 1px solid transparent;
+  white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out),
     opacity var(--dur-fast) var(--ease-out);
 }
 
+.btn-primary {
+  padding: 0 16px;
+  background-color: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
 .btn-primary:hover:not(:disabled) {
-  background-color: #131311;
+  background-color: #000000;
 }
 
 .btn-primary:active:not(:disabled) {
@@ -120,66 +131,53 @@ a {
 }
 
 .btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  color: var(--ink-body);
-  font-size: 14.5px;
-  font-weight: 500;
-  border-radius: var(--radius-btn);
-  border: 1px solid var(--border-control);
-  background-color: transparent;
-  transition: background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.btn-secondary:hover:not(:disabled) {
+  padding: 0 15px;
   background-color: var(--bg-surface);
-  border-color: var(--ink-primary);
   color: var(--ink-primary);
 }
 
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background-color: #dcdcdc;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+}
+
+.btn-danger {
+  padding: 0 15px;
+  background-color: var(--danger-surface);
+  color: var(--danger-ink);
+  border-color: var(--danger-border);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--danger-surface-hover);
+  border-color: #b52c2e;
+  color: #8f1d1f;
+  box-shadow: 0 0 0 2px rgba(199, 56, 57, 0.12);
+}
+
+.btn-danger:active:not(:disabled) {
+  background-color: var(--danger-surface-active);
+}
+
+.btn-danger:disabled {
+  opacity: 0.45;
+}
+
 .btn-text {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
   padding: 0 12px;
   color: var(--ink-secondary);
-  font-size: 14.5px;
-  font-weight: 450;
-  border-radius: var(--radius-btn);
-  transition: color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
 }
 
 .btn-text:hover:not(:disabled) {
   color: var(--ink-primary);
   background-color: var(--bg-surface);
-}
-
-.btn-danger-solid {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 20px;
-  background-color: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: 14.5px;
-  font-weight: 500;
-  border-radius: var(--radius-btn);
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-.btn-danger-solid:hover:not(:disabled) {
-  background-color: var(--error);
 }
 
 /* 轻微动效 */
@@ -191,16 +189,6 @@ a {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes pulseSoft {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
   }
 }
 

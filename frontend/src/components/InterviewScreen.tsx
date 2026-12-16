@@ -1,11 +1,4 @@
 import {
-  ArrowDownIcon,
-  CloseIcon,
-  MicIcon,
-  SendReturnIcon,
-  StopSquareIcon,
-} from './Icons';
-import {
   useCallback,
   useEffect,
   useMemo,
@@ -18,20 +11,88 @@ import {
   formatDuration,
   getDifficultyLabel,
 } from '../data/presets';
+import { useTextTypewriter } from '../hooks/useTypewriter';
 import { useVoiceInput } from '../hooks/useVoiceInput';
 import type { InterviewConfig, InterviewMessage } from '../types/interview';
-import { RichText } from './RichText';
+import { BrandAvatar } from './BrandAvatar';
+import {
+  ArrowDownIcon,
+  MicIcon,
+  SendReturnIcon,
+  StopSquareIcon,
+} from './Icons';
+import { MessageItem } from './MessageItem';
+import { Modal } from './Modal';
+import { OverlayScrollbar } from './OverlayScrollbar';
+import { TypewriterText } from './TypewriterText';
+
+interface CurrentQuestionProps {
+  message: InterviewMessage;
+  shouldAnimate: boolean;
+  onTypingComplete: (id: string) => void;
+  elementRef: (el: HTMLElement | null) => void;
+}
+
+function CurrentQuestion({
+  message,
+  shouldAnimate,
+  onTypingComplete,
+  elementRef,
+}: CurrentQuestionProps) {
+  const [animate] = useState(shouldAnimate);
+  const { typed, untyped, phase, isTyping, showCursor } = useTextTypewriter(
+    message.text,
+    {
+      enabled: animate,
+      startDelayMs: 100,
+      maxDurationMs: 3200,
+      onComplete: () => onTypingComplete(message.id),
+    },
+  );
+
+  return (
+    <article
+      ref={elementRef}
+      className="msg-interviewer-current animate-in"
+      aria-label={message.isFollowUp ? '当前追问' : '当前问题'}
+    >
+      <div className="msg-meta-row tabular-nums">
+        <BrandAvatar state={isTyping ? 'running' : 'settled'} size={18} />
+        <span>第 {message.mainQuestionIndex} 题</span>
+        {message.isFollowUp && <span className="followup-badge">追问</span>}
+      </div>
+
+      {message.isFollowUp && message.quotedExcerpt && (
+        <blockquote className="quoted-excerpt">
+          你刚才提到：「{message.quotedExcerpt}」
+        </blockquote>
+      )}
+
+      <div className="msg-current-question">
+        <TypewriterText
+          typed={typed}
+          untyped={untyped}
+          showCursor={showCursor}
+          variant="question"
+          isBlinking={phase === 'idle_start'}
+          isFinishing={phase === 'done'}
+        />
+      </div>
+    </article>
+  );
+}
 
 interface InterviewScreenProps {
   config: InterviewConfig;
   messages: InterviewMessage[];
   currentMainIndex: number;
   totalQuestions: number;
-  elapsedSeconds: number;
   isAwaitingReply: boolean;
   sendError: string | null;
   failedAnswerDraft: string | null;
   simulateDenyVoice: boolean;
+  finishModalOpen: boolean;
+  onCloseFinishModal: () => void;
   onSendAnswer: (answer: string) => void;
   onRetryFailedAnswer: () => void;
   onDismissSendError: () => void;
@@ -43,45 +104,95 @@ export function InterviewScreen({
   messages,
   currentMainIndex,
   totalQuestions,
-  elapsedSeconds,
   isAwaitingReply,
   sendError,
   failedAnswerDraft,
   simulateDenyVoice,
+  finishModalOpen,
+  onCloseFinishModal,
   onSendAnswer,
   onRetryFailedAnswer,
   onDismissSendError,
   onConfirmFinish,
 }: InterviewScreenProps) {
   const [draft, setDraft] = useState('');
-  const [showFinishModal, setShowFinishModal] = useState(false);
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [showAnchorBar, setShowAnchorBar] = useState(false);
+  const [composerClearance, setComposerClearance] = useState(196);
 
   const isComposingRef = useRef(false);
+  const isNearBottomRef = useRef(true);
+  const scrollingToBottomRef = useRef(false);
+  const lastScrollTopRef = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const completedQuestionIdsRef = useRef<Set<string>>(new Set());
+
+  const markQuestionCompleted = useCallback((id: string) => {
+    completedQuestionIdsRef.current.add(id);
+  }, []);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const leftScrollRef = useRef<HTMLDivElement | null>(null);
+  const leftContentRef = useRef<HTMLDivElement | null>(null);
+  const chatStageRef = useRef<HTMLDivElement | null>(null);
+  const chatStreamRef = useRef<HTMLDivElement | null>(null);
+  const composerOverlayRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const endMarkerRef = useRef<HTMLDivElement | null>(null);
   const messageRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const rolePreset = ROLE_PRESETS[config.role];
   const diffLabel = getDifficultyLabel(config.difficulty);
 
-  // 自动调整输入框高度（单行紧凑，最多约 6 行后内部滚动）
+  // 自动调整输入框高度（单行紧凑，超过最大高度后再显示内部滚动条）
   const syncTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
+    const maxHeight = 164;
     el.style.height = 'auto';
-    const nextHeight = Math.min(el.scrollHeight, 164);
+    const scrollHeight = el.scrollHeight;
+    const needsScroll = scrollHeight > maxHeight;
+    el.style.overflowY = needsScroll ? 'auto' : 'hidden';
+    const nextHeight = Math.min(scrollHeight, maxHeight);
     el.style.height = `${Math.max(28, nextHeight)}px`;
   }, []);
 
   useEffect(() => {
     syncTextareaHeight();
   }, [draft, syncTextareaHeight]);
+
+  useEffect(() => {
+    window.addEventListener('resize', syncTextareaHeight);
+    return () => window.removeEventListener('resize', syncTextareaHeight);
+  }, [syncTextareaHeight]);
+
+  // 动态同步悬浮输入区高度至对话流底部留白，确保末条消息完整停留在渐隐区上方
+  useEffect(() => {
+    const overlay = composerOverlayRef.current;
+    const stage = chatStageRef.current;
+    if (!overlay || !stage) return;
+
+    let lastClearance = 0;
+    const syncClearance = () => {
+      const height = Math.ceil(overlay.getBoundingClientRect().height);
+      const nextClearance = height > 0 ? height + 8 : 0;
+      if (nextClearance > 0 && nextClearance !== lastClearance) {
+        lastClearance = nextClearance;
+        stage.style.setProperty('--composer-clearance', `${nextClearance}px`);
+        setComposerClearance(nextClearance);
+        if (isNearBottomRef.current && scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop =
+            scrollContainerRef.current.scrollHeight;
+        }
+      }
+    };
+
+    syncClearance();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncClearance);
+    observer.observe(overlay);
+    return () => observer.disconnect();
+  }, []);
 
   // 首次进入且首题出现后，将焦点移至输入框
   useEffect(() => {
@@ -135,31 +246,73 @@ export function InterviewScreen({
     [messages, activeQuestionId],
   );
 
-  // 用户在最底部时自动跟随新消息；向上翻阅时保持阅读位置不动
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = true;
+    scrollingToBottomRef.current = behavior === 'smooth' && distanceFromBottom > 16;
+    setIsNearBottom(true);
+    setShowAnchorBar(false);
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior,
+    });
+  }, []);
+
+  // 仅在新增消息或等待态切换时自动滚到底部；绝不监听 isNearBottom 避免手动滚近底部时被反向拉扯
   useEffect(() => {
-    if (isNearBottom) {
-      endMarkerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }
-  }, [messages.length, isAwaitingReply, isNearBottom]);
+    if (!isNearBottomRef.current) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const el = scrollContainerRef.current;
+      if (!el || !isNearBottomRef.current) return;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distanceFromBottom <= 2) return;
+      scrollingToBottomRef.current = distanceFromBottom > 16;
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: 'smooth',
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [messages.length, isAwaitingReply]);
+
+  const cancelAutoScrollFlag = useCallback(() => {
+    scrollingToBottomRef.current = false;
+  }, []);
 
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nearBottom = distanceFromBottom < 88;
-    setIsNearBottom(nearBottom);
-    setShowAnchorBar(!nearBottom && messages.length >= 3);
-  }, [messages.length]);
+    const currentTop = el.scrollTop;
+    const isScrollingUp = currentTop < lastScrollTopRef.current - 1;
+    lastScrollTopRef.current = currentTop;
 
-  const scrollToBottom = useCallback(() => {
-    setIsNearBottom(true);
-    setShowAnchorBar(false);
-    endMarkerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, []);
+    const distanceFromBottom = Math.max(
+      0,
+      el.scrollHeight - currentTop - el.clientHeight,
+    );
+
+    if (scrollingToBottomRef.current) {
+      if (isScrollingUp || distanceFromBottom <= 16) {
+        scrollingToBottomRef.current = false;
+        if (!isScrollingUp) return;
+      } else {
+        return;
+      }
+    }
+
+    const nearBottom = distanceFromBottom < 88;
+    isNearBottomRef.current = nearBottom;
+    setIsNearBottom((prev) => (prev === nearBottom ? prev : nearBottom));
+    const nextAnchor = !nearBottom && messages.length >= 3;
+    setShowAnchorBar((prev) => (prev === nextAnchor ? prev : nextAnchor));
+  }, [messages.length]);
 
   const scrollToMessage = useCallback((id: string) => {
     const target = messageRefs.current[id];
     if (target) {
+      scrollingToBottomRef.current = false;
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
@@ -174,10 +327,16 @@ export function InterviewScreen({
       voice.stopListening();
     }
 
+    if (activeQuestionId) {
+      completedQuestionIdsRef.current.add(activeQuestionId);
+    }
+
     setDraft('');
+    isNearBottomRef.current = true;
     setIsNearBottom(true);
+    setShowAnchorBar(false);
     onSendAnswer(trimmed);
-  }, [isAwaitingReply, onSendAnswer, voice]);
+  }, [activeQuestionId, isAwaitingReply, onSendAnswer, voice]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== 'Enter' || e.shiftKey) return;
@@ -188,16 +347,6 @@ export function InterviewScreen({
     e.preventDefault();
     handleSubmit();
   };
-
-  // Esc 关闭结束确认弹窗
-  useEffect(() => {
-    if (!showFinishModal) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setShowFinishModal(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [showFinishModal]);
 
   const progressPercent = Math.min(
     100,
@@ -211,222 +360,166 @@ export function InterviewScreen({
       <div className="split-shell interview-shell">
         {/* 桌面左侧：本场进度与提问记录（不再保留置灰的配置选项） */}
         <aside className="left-rail interview-left" aria-label="本场进度与提问记录">
-          <div className="session-brief">
-            <div className="session-brief-role">{rolePreset.name}</div>
-            <div className="session-brief-meta">{diffLabel}难度</div>
+          <div ref={leftScrollRef} className="interview-left-scroll">
+            <div ref={leftContentRef} className="interview-left-inner">
+              <div className="session-brief">
+                <div className="session-brief-role">{rolePreset.name}</div>
+                <div className="session-brief-meta">{diffLabel}难度</div>
 
-            <div className="progress-row tabular-nums">
-              <span>当前进度</span>
-              <strong>
-                第 {currentMainIndex} / {totalQuestions} 题
-              </strong>
-            </div>
-            <div className="progress-track" aria-hidden="true">
-              <div
-                className="progress-fill"
-                style={{ width: `${progressPercent}%` }}
-              />
+                <div className="progress-row tabular-nums">
+                  <span>当前进度</span>
+                  <strong>
+                    第 {currentMainIndex} / {totalQuestions} 题
+                  </strong>
+                </div>
+                <div className="progress-track" aria-hidden="true">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="outline-section">
+                <div className="outline-title">已提问记录</div>
+                <ol className="outline-list">
+                  {outlineItems.map((item) => {
+                    const isCurrent = item.id === activeQuestionId;
+                    const labelText = item.summary || item.text;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className={`outline-btn ${item.isFollowUp ? 'is-followup' : ''} ${
+                            isCurrent ? 'is-current' : ''
+                          }`}
+                          onClick={() => scrollToMessage(item.id)}
+                        >
+                          {item.isFollowUp ? (
+                            <span className="outline-followup-mark" aria-hidden="true">
+                              └ 追问
+                            </span>
+                          ) : (
+                            <span className="outline-num tabular-nums">
+                              {String(item.mainQuestionIndex).padStart(2, '0')}
+                            </span>
+                          )}
+                          <span className="outline-text">{labelText}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </div>
           </div>
-
-          <div className="outline-section">
-            <div className="outline-title">已提问记录</div>
-            <ol className="outline-list">
-              {outlineItems.map((item) => {
-                const isCurrent = item.id === activeQuestionId;
-                const labelText = item.summary || item.text;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={`outline-btn ${item.isFollowUp ? 'is-followup' : ''} ${
-                        isCurrent ? 'is-current' : ''
-                      }`}
-                      onClick={() => scrollToMessage(item.id)}
-                    >
-                      {item.isFollowUp ? (
-                        <span className="outline-followup-mark" aria-hidden="true">
-                          └ 追问
-                        </span>
-                      ) : (
-                        <span className="outline-num tabular-nums">
-                          {String(item.mainQuestionIndex).padStart(2, '0')}
-                        </span>
-                      )}
-                      <span className="outline-text">{labelText}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+          <OverlayScrollbar
+            targetRef={leftScrollRef}
+            contentRef={leftContentRef}
+            syncKey={outlineItems.length}
+            compact
+          />
         </aside>
 
-        {/* 右侧：轻量头部 + 阅读流 + 统一输入区 */}
+        {/* 右侧：手机端轻量进度条 + 阅读流 + 统一输入区 */}
         <section className="interview-right">
-          <div className="interview-header">
-            <div className="interview-status-group">
-              <span className="mobile-session-tag tabular-nums">
-                {rolePreset.shortName} · 第 {currentMainIndex}/{totalQuestions} 题
-              </span>
-              <span
-                className={`interviewer-status ${isAwaitingReply ? 'is-thinking-mobile' : ''}`}
-                role="status"
-                aria-live="polite"
-              >
-                <span
-                  className={`status-dot ${isAwaitingReply ? 'is-thinking' : ''}`}
-                  aria-hidden="true"
-                />
-                <span className="interviewer-status-label">
-                  {isAwaitingReply ? '思考中…' : '面试官 · 请作答'}
-                </span>
-              </span>
-            </div>
-
-            <div className="interview-header-right">
-              <span
-                className="timer-display tabular-nums"
-                aria-label={`已用时 ${formatDuration(elapsedSeconds)}`}
-              >
-                {formatDuration(elapsedSeconds)}
-              </span>
-              <button
-                type="button"
-                className="finish-trigger"
-                onClick={() => setShowFinishModal(true)}
-                disabled={isAwaitingReply}
-              >
-                结束面试
-              </button>
-            </div>
+          <div className="mobile-session-bar" aria-label="当前面试进度">
+            <span className="mobile-session-role">
+              {rolePreset.shortName} · {diffLabel}难度
+            </span>
+            <strong className="mobile-session-progress tabular-nums">
+              第 {currentMainIndex} / {totalQuestions} 题
+            </strong>
           </div>
 
-          {showAnchorBar && activeQuestion && (
-            <div className="current-anchor-bar">
-              <span className="current-anchor-text">
-                {activeQuestion.isFollowUp ? '当前追问：' : `当前第 ${activeQuestion.mainQuestionIndex} 题：`}
-                {activeQuestion.text}
-              </span>
-              <button
-                type="button"
-                className="current-anchor-jump"
-                onClick={scrollToBottom}
-              >
-                回到当前
-              </button>
-            </div>
-          )}
-
-          <div
-            ref={scrollContainerRef}
-            className="chat-scroll"
-            onScroll={handleScroll}
-          >
-            <div className="chat-stream">
-              {messages.map((msg) => {
-                if (msg.sender === 'candidate') {
-                  return (
-                    <article
-                      key={msg.id}
-                      ref={(el) => {
-                        messageRefs.current[msg.id] = el;
-                      }}
-                      className="msg-candidate animate-in"
-                      aria-label="你的回答"
-                    >
-                      <span className="msg-candidate-label">你的回答</span>
-                      <div className="msg-candidate-body">
-                        <RichText text={msg.text} />
-                      </div>
-                    </article>
-                  );
-                }
-
-                const isCurrent = msg.id === activeQuestionId && !isAwaitingReply;
-
-                if (isCurrent) {
-                  return (
-                    <article
-                      key={msg.id}
-                      ref={(el) => {
-                        messageRefs.current[msg.id] = el;
-                      }}
-                      className="msg-interviewer-current animate-in"
-                      aria-label={msg.isFollowUp ? '当前追问' : '当前问题'}
-                    >
-                      <div className="msg-meta-row tabular-nums">
-                        <span>第 {msg.mainQuestionIndex} 题</span>
-                        {msg.isFollowUp && (
-                          <span className="followup-badge">追问</span>
-                        )}
-                      </div>
-
-                      {msg.isFollowUp && msg.quotedExcerpt && (
-                        <blockquote className="quoted-excerpt">
-                          你刚才提到：「{msg.quotedExcerpt}」
-                        </blockquote>
-                      )}
-
-                      <div className="msg-current-question">{msg.text}</div>
-                    </article>
-                  );
-                }
-
-                return (
-                  <article
-                    key={msg.id}
-                    ref={(el) => {
-                      messageRefs.current[msg.id] = el;
-                    }}
-                    className="msg-interviewer-past"
-                    aria-label={msg.isFollowUp ? '历史追问' : '历史问题'}
+          <div ref={chatStageRef} className="chat-stage">
+            {showAnchorBar && activeQuestion && (
+              <div className="current-anchor-bar">
+                <div className="current-anchor-inner">
+                  <span className="current-anchor-text">
+                    {activeQuestion.isFollowUp
+                      ? '当前追问：'
+                      : `当前第 ${activeQuestion.mainQuestionIndex} 题：`}
+                    {activeQuestion.text}
+                  </span>
+                  <button
+                    type="button"
+                    className="current-anchor-jump"
+                    onClick={() => scrollToBottom('smooth')}
                   >
-                    <div className="msg-meta-row tabular-nums">
-                      <span>第 {msg.mainQuestionIndex} 题</span>
-                      {msg.isFollowUp && (
-                        <span className="followup-badge-past">追问</span>
-                      )}
-                    </div>
-                    {msg.isFollowUp && msg.quotedExcerpt && (
-                      <blockquote className="quoted-excerpt quoted-excerpt-past">
-                        引用回答：「{msg.quotedExcerpt}」
-                      </blockquote>
-                    )}
-                    <div className="msg-interviewer-past-text">
-                      <RichText text={msg.text} />
-                    </div>
-                  </article>
-                );
-              })}
-
-              {isAwaitingReply && (
-                <div className="thinking-row animate-in" role="status" aria-live="polite">
-                  <span className="status-dot is-thinking" aria-hidden="true" />
-                  <span>正在整理下一轮回复…</span>
+                    回到当前
+                  </button>
                 </div>
-              )}
-
-              <div ref={endMarkerRef} style={{ height: 12 }} />
-            </div>
-
-            {!isNearBottom && (
-              <div className="scroll-latest-wrap">
-                <button
-                  type="button"
-                  className="scroll-latest-btn"
-                  onClick={scrollToBottom}
-                >
-                  <ArrowDownIcon size={14} strokeWidth={1.8} aria-hidden="true" />
-                  <span>回到最新消息</span>
-                </button>
               </div>
             )}
-          </div>
 
-          {/* 统一输入区 */}
-          <div className="composer-dock">
-            {/* 网络超时 / 发送失败恢复条 */}
+            <div
+              ref={scrollContainerRef}
+              className="chat-scroll"
+              onScroll={handleScroll}
+              onWheel={cancelAutoScrollFlag}
+              onTouchStart={cancelAutoScrollFlag}
+              onPointerDown={cancelAutoScrollFlag}
+            >
+              <div ref={chatStreamRef} className="chat-stream">
+                {messages.map((msg) => {
+                  const isCurrent =
+                    msg.sender === 'interviewer' &&
+                    msg.id === activeQuestionId &&
+                    !isAwaitingReply;
+
+                  if (isCurrent) {
+                    return (
+                      <CurrentQuestion
+                        key={msg.id}
+                        message={msg}
+                        shouldAnimate={!completedQuestionIdsRef.current.has(msg.id)}
+                        onTypingComplete={markQuestionCompleted}
+                        elementRef={(el) => {
+                          messageRefs.current[msg.id] = el;
+                        }}
+                      />
+                    );
+                  }
+
+                  return (
+                    <MessageItem
+                      key={msg.id}
+                      message={msg}
+                      animateCandidate
+                      showQuote
+                      elementRef={(el) => {
+                        messageRefs.current[msg.id] = el;
+                      }}
+                    />
+                  );
+                })}
+
+                {isAwaitingReply && (
+                  <div className="thinking-row animate-in" role="status" aria-live="polite">
+                    <BrandAvatar state="running" size={22} />
+                    <span>正在整理下一轮回复…</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 底部羽化渐隐 + 悬浮输入区（不遮挡右侧全高滚动条） */}
+            <div ref={composerOverlayRef} className="composer-overlay">
+              <div className="composer-dock">
+                {!isNearBottom && (
+                  <button
+                    type="button"
+                    className="scroll-latest-btn animate-in"
+                    onClick={() => scrollToBottom('smooth')}
+                    aria-label="回到最新消息"
+                    title="回到最新消息"
+                  >
+                    <ArrowDownIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+                  </button>
+                )}
+
+                {/* 网络超时 / 发送失败恢复条 */}
             {sendError && (
               <div className="composer-feedback-banner is-error" role="alert">
                 <span>{sendError}</span>
@@ -477,8 +570,8 @@ export function InterviewScreen({
               </div>
             )}
 
-            {/* 等待浏览器授权 */}
-            {voice.state === 'requesting' && (
+            {/* 等待浏览器授权（已授权或瞬时启动不闪烁提示，仅真正等待系统授权弹窗时展示） */}
+            {voice.state === 'requesting' && voice.showPermissionHint && (
               <div className="composer-feedback-banner is-info" role="status">
                 <span>请在浏览器弹窗中允许麦克风权限…</span>
                 <div className="banner-actions">
@@ -488,28 +581,6 @@ export function InterviewScreen({
                     onClick={voice.cancelVoice}
                   >
                     取消并打字
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 正在语音转写 */}
-            {voice.state === 'listening' && (
-              <div className="composer-feedback-banner is-recording" role="status">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <span className="rec-dot" aria-hidden="true" />
-                  <span className="tabular-nums">
-                    正在听 · {formatDuration(voice.elapsedSeconds)}
-                  </span>
-                  <span>（转写结果会直接填入下方，停止后可修改再发送）</span>
-                </span>
-                <div className="banner-actions">
-                  <button
-                    type="button"
-                    className="banner-btn-terracotta"
-                    onClick={voice.stopListening}
-                  >
-                    停止录音
                   </button>
                 </div>
               </div>
@@ -543,33 +614,39 @@ export function InterviewScreen({
               </div>
             )}
 
-            <div
-              className={`composer-box ${voice.state === 'listening' ? 'is-recording' : ''}`}
-            >
+            <div className="composer-box">
               <label htmlFor="answer-composer" className="sr-only">
                 输入你的回答
               </label>
-              <textarea
-                id="answer-composer"
-                ref={textareaRef}
-                className="composer-textarea"
-                rows={1}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onCompositionStart={() => {
-                  isComposingRef.current = true;
-                }}
-                onCompositionEnd={() => {
-                  isComposingRef.current = false;
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder={
-                  voice.state === 'listening'
-                    ? '请开始说话，识别出的文字会显示在这里…'
-                    : '写下你的思路，或点击左下角语音输入…'
-                }
-                disabled={isAwaitingReply}
-              />
+              <div className="composer-textarea-wrap">
+                <textarea
+                  id="answer-composer"
+                  ref={textareaRef}
+                  className="composer-textarea"
+                  rows={1}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    isComposingRef.current = false;
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder={
+                    voice.state === 'listening'
+                      ? '请开始说话，识别出的文字会显示在这里…'
+                      : '写下你的思路，或点击左下角语音输入…'
+                  }
+                  disabled={isAwaitingReply}
+                />
+                <OverlayScrollbar
+                  targetRef={textareaRef}
+                  syncKey={draft}
+                  compact
+                  insetY={2}
+                />
+              </div>
 
               <div className="composer-toolbar">
                 <div className="composer-left-tools">
@@ -600,7 +677,6 @@ export function InterviewScreen({
                 </div>
 
                 <div className="composer-right-tools">
-                  <span className="shortcut-hint">Enter 发送 · Shift+Enter 换行</span>
                   <button
                     type="button"
                     className="send-btn"
@@ -613,68 +689,60 @@ export function InterviewScreen({
                 </div>
               </div>
             </div>
+              </div>
+            </div>
+
+            <OverlayScrollbar
+              targetRef={scrollContainerRef}
+              contentRef={chatStreamRef}
+              syncKey={`${messages.length}:${isAwaitingReply}:${composerClearance}`}
+            />
           </div>
         </section>
       </div>
 
       {/* 提前结束二次确认弹窗 */}
-      {showFinishModal && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="finish-modal-title"
-          onClick={() => setShowFinishModal(false)}
-        >
-          <div className="modal-panel animate-in" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 id="finish-modal-title" className="modal-title">
-                提前结束本次面试？
-              </h2>
-              <button
-                type="button"
-                className="modal-close"
-                aria-label="关闭弹窗"
-                onClick={() => setShowFinishModal(false)}
-              >
-                <CloseIcon size={18} strokeWidth={1.7} />
-              </button>
-            </div>
-            <div className="modal-body">
-              <p>
-                结束后将根据目前已提交的回答生成评估报告，你可以继续回看完整问答记录。
-              </p>
-              <div className="modal-draft-warning">
-                {hasUnsentDraft
-                  ? '输入框中还有未发送的草稿内容，直接结束不会将这段草稿计入评估。'
-                  : '说明：仅已点击发送的回答会计入本次评估，未发送的草稿不会计入。'}
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setShowFinishModal(false)}
-              >
-                继续答题
-              </button>
-              <button
-                type="button"
-                className="btn-danger-solid"
-                onClick={() => {
-                  setShowFinishModal(false);
-                  if (voice.state === 'listening' || voice.state === 'requesting') {
-                    voice.cancelVoice();
-                  }
-                  onConfirmFinish();
-                }}
-              >
-                结束并生成报告
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={finishModalOpen}
+        title="提前结束本次面试？"
+        titleId="finish-modal-title"
+        closeLabel="关闭弹窗"
+        variant="confirm"
+        onClose={onCloseFinishModal}
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onCloseFinishModal}
+            >
+              继续答题
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => {
+                onCloseFinishModal();
+                if (voice.state === 'listening' || voice.state === 'requesting') {
+                  voice.cancelVoice();
+                }
+                onConfirmFinish();
+              }}
+            >
+              结束并生成报告
+            </button>
+          </>
+        }
+      >
+        <p>
+          结束后将根据目前已提交的回答生成评估报告，你可以继续回看完整问答记录。
+        </p>
+        {hasUnsentDraft && (
+          <p className="modal-draft-warning">
+            输入框中还有未发送的草稿内容，直接结束不会将这段草稿计入评估。
+          </p>
+        )}
+      </Modal>
     </>
   );
 }

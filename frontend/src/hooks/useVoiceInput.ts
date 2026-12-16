@@ -61,17 +61,18 @@ export interface UseVoiceInputOptions {
 
 export interface UseVoiceInputReturn {
   state: VoiceState;
+  showPermissionHint: boolean;
   errorKind: VoiceErrorKind | null;
   errorMessage: string | null;
   elapsedSeconds: number;
-  interimPreview: string;
-  isSupported: boolean;
   requestStart: () => void;
   confirmConsentAndStart: () => void;
   cancelVoice: () => void;
   stopListening: () => void;
   clearError: () => void;
 }
+
+const PERMISSION_HINT_DELAY_MS = 450;
 
 export function useVoiceInput({
   getDraft,
@@ -80,18 +81,72 @@ export function useVoiceInput({
   simulatePermissionDenied = false,
 }: UseVoiceInputOptions): UseVoiceInputReturn {
   const [state, setState] = useState<VoiceState>('idle');
+  const [showPermissionHint, setShowPermissionHint] = useState(false);
   const [errorKind, setErrorKind] = useState<VoiceErrorKind | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [interimPreview, setInterimPreview] = useState('');
 
+  const stateRef = useRef<VoiceState>(state);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const runIdRef = useRef(0);
+  const permissionHintTimerRef = useRef<number | null>(null);
+  const micPermissionGrantedRef = useRef(false);
   const baseDraftRef = useRef('');
   const committedTranscriptRef = useRef('');
   const manualStopRef = useRef(false);
   const receivedSpeechRef = useRef(false);
 
-  const isSupported = Boolean(getSpeechRecognitionCtor());
+  const updateState = useCallback((next: VoiceState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  const clearPermissionHint = useCallback(() => {
+    if (permissionHintTimerRef.current !== null) {
+      window.clearTimeout(permissionHintTimerRef.current);
+      permissionHintTimerRef.current = null;
+    }
+    setShowPermissionHint(false);
+  }, []);
+
+  const schedulePermissionHint = useCallback(
+    (runId: number) => {
+      clearPermissionHint();
+      if (micPermissionGrantedRef.current) return;
+
+      permissionHintTimerRef.current = window.setTimeout(() => {
+        permissionHintTimerRef.current = null;
+        if (runId !== runIdRef.current || stateRef.current !== 'requesting') {
+          return;
+        }
+
+        const permissionsApi =
+          typeof navigator !== 'undefined' ? navigator.permissions : undefined;
+        if (permissionsApi && typeof permissionsApi.query === 'function') {
+          void permissionsApi
+            .query({ name: 'microphone' as PermissionName })
+            .then((status) => {
+              if (status.state === 'granted') {
+                micPermissionGrantedRef.current = true;
+                return;
+              }
+              if (runId === runIdRef.current && stateRef.current === 'requesting') {
+                setShowPermissionHint(true);
+              }
+            })
+            .catch(() => {
+              if (runId === runIdRef.current && stateRef.current === 'requesting') {
+                setShowPermissionHint(true);
+              }
+            });
+          return;
+        }
+
+        setShowPermissionHint(true);
+      }, PERMISSION_HINT_DELAY_MS);
+    },
+    [clearPermissionHint],
+  );
 
   useEffect(() => {
     if (state !== 'listening') {
@@ -104,9 +159,11 @@ export function useVoiceInput({
     return () => window.clearInterval(id);
   }, [state]);
 
-  // 组件卸载时确保关闭识别
+  // 组件卸载时确保关闭识别与延迟计时器
   useEffect(() => {
     return () => {
+      runIdRef.current += 1;
+      clearPermissionHint();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
@@ -116,7 +173,7 @@ export function useVoiceInput({
         recognitionRef.current = null;
       }
     };
-  }, []);
+  }, [clearPermissionHint]);
 
   const mergeDraft = useCallback((base: string, spoken: string): string => {
     const trimmedSpoken = spoken.trim();
@@ -129,10 +186,9 @@ export function useVoiceInput({
   const startRecognitionNow = useCallback(() => {
     setErrorKind(null);
     setErrorMessage(null);
-    setInterimPreview('');
 
     if (simulatePermissionDenied) {
-      setState('error');
+      updateState('error');
       setErrorKind('permission_denied');
       setErrorMessage('未获得麦克风权限。请在浏览器地址栏允许麦克风访问，或直接继续打字。');
       return;
@@ -140,7 +196,7 @@ export function useVoiceInput({
 
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setState('error');
+      updateState('error');
       setErrorKind('unsupported');
       setErrorMessage('当前浏览器暂不支持语音转写，请直接使用键盘打字回答。');
       return;
@@ -151,7 +207,9 @@ export function useVoiceInput({
     manualStopRef.current = false;
     receivedSpeechRef.current = false;
 
-    setState('requesting');
+    const runId = ++runIdRef.current;
+    updateState('requesting');
+    schedulePermissionHint(runId);
 
     try {
       const recognition = new Ctor();
@@ -161,10 +219,14 @@ export function useVoiceInput({
       recognitionRef.current = recognition;
 
       recognition.onstart = () => {
-        setState('listening');
+        if (runId !== runIdRef.current) return;
+        micPermissionGrantedRef.current = true;
+        clearPermissionHint();
+        updateState('listening');
       };
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        if (runId !== runIdRef.current) return;
         let finalChunk = '';
         let interimChunk = '';
 
@@ -186,46 +248,43 @@ export function useVoiceInput({
           committedTranscriptRef.current += finalChunk;
         }
 
-        setInterimPreview(interimChunk);
         const combinedSpoken = `${committedTranscriptRef.current}${interimChunk}`;
         onDraftChange(mergeDraft(baseDraftRef.current, combinedSpoken));
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        if (runId !== runIdRef.current) return;
+        clearPermissionHint();
         recognitionRef.current = null;
-        setInterimPreview('');
 
         if (manualStopRef.current && event.error === 'aborted') {
-          setState('idle');
+          updateState('idle');
           return;
         }
 
+        updateState('error');
         switch (event.error) {
           case 'not-allowed':
           case 'service-not-allowed':
-            setState('error');
+            micPermissionGrantedRef.current = false;
             setErrorKind('permission_denied');
             setErrorMessage(
               '未获得麦克风权限。请在浏览器地址栏允许麦克风访问，或直接继续打字。',
             );
             break;
           case 'no-speech':
-            setState('error');
             setErrorKind('no_speech');
             setErrorMessage('没听清这句话。再说一次，或继续打字。');
             break;
           case 'audio-capture':
-            setState('error');
             setErrorKind('permission_denied');
             setErrorMessage('未检测到可用的麦克风设备，请检查系统输入设备或继续打字。');
             break;
           case 'network':
-            setState('error');
             setErrorKind('network');
             setErrorMessage('语音识别服务当前无法连接，已有草稿已保留，请重试或改用打字。');
             break;
           default:
-            setState('error');
             setErrorKind('unknown');
             setErrorMessage('语音转写意外中断。已有草稿已保留，可以重试或继续打字。');
             break;
@@ -233,19 +292,25 @@ export function useVoiceInput({
       };
 
       recognition.onend = () => {
+        if (runId !== runIdRef.current) return;
+        clearPermissionHint();
         recognitionRef.current = null;
-        setInterimPreview('');
 
         // 如果未报错且没有识别到任何声音，提示用户再说一次或打字
-        setState((prev) => {
-          if (prev === 'error') return 'error';
-          if (!manualStopRef.current && !receivedSpeechRef.current && prev === 'listening') {
+        const currentState = stateRef.current;
+        if (currentState !== 'error') {
+          if (
+            !manualStopRef.current &&
+            !receivedSpeechRef.current &&
+            currentState === 'listening'
+          ) {
             setErrorKind('no_speech');
             setErrorMessage('没听清这句话。再说一次，或继续打字。');
-            return 'error';
+            updateState('error');
+          } else {
+            updateState('idle');
           }
-          return 'idle';
-        });
+        }
 
         // 停止后聚焦回输入框，便于修改专业术语（停止不等于提交）
         window.requestAnimationFrame(() => {
@@ -255,12 +320,22 @@ export function useVoiceInput({
 
       recognition.start();
     } catch {
+      clearPermissionHint();
       recognitionRef.current = null;
-      setState('error');
+      updateState('error');
       setErrorKind('unknown');
       setErrorMessage('无法启动语音识别，请直接打字回答。');
     }
-  }, [getDraft, mergeDraft, onDraftChange, onFocusEditor, simulatePermissionDenied]);
+  }, [
+    clearPermissionHint,
+    getDraft,
+    mergeDraft,
+    onDraftChange,
+    onFocusEditor,
+    schedulePermissionHint,
+    simulatePermissionDenied,
+    updateState,
+  ]);
 
   const requestStart = useCallback(() => {
     setErrorKind(null);
@@ -272,19 +347,19 @@ export function useVoiceInput({
     }
 
     if (!getSpeechRecognitionCtor()) {
-      setState('error');
+      updateState('error');
       setErrorKind('unsupported');
       setErrorMessage('当前浏览器暂不支持语音转写，请直接使用键盘打字回答。');
       return;
     }
 
     if (!hasVoiceConsented()) {
-      setState('consent');
+      updateState('consent');
       return;
     }
 
     startRecognitionNow();
-  }, [simulatePermissionDenied, startRecognitionNow]);
+  }, [simulatePermissionDenied, startRecognitionNow, updateState]);
 
   const confirmConsentAndStart = useCallback(() => {
     markVoiceConsented();
@@ -293,24 +368,26 @@ export function useVoiceInput({
 
   const stopListening = useCallback(() => {
     manualStopRef.current = true;
+    clearPermissionHint();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
       } catch {
         recognitionRef.current = null;
-        setState('idle');
+        updateState('idle');
       }
     } else {
-      setState('idle');
+      updateState('idle');
     }
-    setInterimPreview('');
     window.requestAnimationFrame(() => {
       onFocusEditor();
     });
-  }, [onFocusEditor]);
+  }, [clearPermissionHint, onFocusEditor, updateState]);
 
   const cancelVoice = useCallback(() => {
     manualStopRef.current = true;
+    runIdRef.current += 1;
+    clearPermissionHint();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
@@ -319,28 +396,27 @@ export function useVoiceInput({
       }
       recognitionRef.current = null;
     }
-    setInterimPreview('');
     setErrorKind(null);
     setErrorMessage(null);
-    setState('idle');
+    updateState('idle');
     window.requestAnimationFrame(() => {
       onFocusEditor();
     });
-  }, [onFocusEditor]);
+  }, [clearPermissionHint, onFocusEditor, updateState]);
 
   const clearError = useCallback(() => {
+    clearPermissionHint();
     setErrorKind(null);
     setErrorMessage(null);
-    setState('idle');
-  }, []);
+    updateState('idle');
+  }, [clearPermissionHint, updateState]);
 
   return {
     state,
+    showPermissionHint,
     errorKind,
     errorMessage,
     elapsedSeconds,
-    interimPreview,
-    isSupported,
     requestStart,
     confirmConsentAndStart,
     cancelVoice,

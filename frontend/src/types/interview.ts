@@ -16,19 +16,16 @@ export interface InterviewConfig {
   questionCount: QuestionCount;
 }
 
+export interface SampleQuestion {
+  question: string;
+  hint: string;
+}
+
 export interface RolePreset {
   code: RoleCode;
   name: string;
   shortName: string;
-  sidebarHint: string;
-  focusByDifficulty: Record<Difficulty, string>;
-  sampleByDifficulty: Record<
-    Difficulty,
-    {
-      question: string;
-      hint: string;
-    }
-  >;
+  samplesByDifficulty: Record<Difficulty, SampleQuestion[]>;
 }
 
 export interface InterviewMessage {

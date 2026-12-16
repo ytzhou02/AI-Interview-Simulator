@@ -1,70 +1,75 @@
-import { CloseIcon } from './Icons';
 import { useEffect, useState } from 'react';
 import { checkBackendHealth } from '../api/interviewApi';
 import type { AppMode, FaultSimulation } from '../types/interview';
+import { DEFAULT_API_BASE_URL } from '../utils/storage';
+import { ChevronRightIcon } from './Icons';
+import { Modal } from './Modal';
+import { OptionStrip, type OptionStripItem } from './OptionStrip';
+
+const MODE_OPTIONS: readonly OptionStripItem<AppMode>[] = [
+  { value: 'demo', label: '演示模式（本地）' },
+  { value: 'api', label: '后端模式（联调）' },
+];
 
 interface HelpDialogProps {
   open: boolean;
+  mode: AppMode;
+  onOpenModeSettings: () => void;
   onClose: () => void;
 }
 
-export function HelpDialog({ open, onClose }: HelpDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+export function HelpDialog({
+  open,
+  mode,
+  onOpenModeSettings,
+  onClose,
+}: HelpDialogProps) {
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="help-modal-title"
-      onClick={onClose}
+    <Modal
+      open={open}
+      title="使用说明"
+      titleId="help-modal-title"
+      closeLabel="关闭说明"
+      onClose={onClose}
+      actions={
+        <button type="button" className="btn-primary" onClick={onClose}>
+          知道了
+        </button>
+      }
     >
-      <div className="modal-panel animate-in" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 id="help-modal-title" className="modal-title">
-            使用说明
-          </h2>
-          <button
-            type="button"
-            className="modal-close"
-            aria-label="关闭说明"
-            onClick={onClose}
-          >
-            <CloseIcon size={18} strokeWidth={1.7} />
-          </button>
-        </div>
+      <p>
+        <strong>1. 选择岗位与配置</strong>：支持 Java 后端开发与 Web 前端开发，可调整难度与主问题数。
+      </p>
+      <p>
+        <strong>2. 文字与语音交替作答</strong>：按 Enter 发送，Shift + Enter 换行，中文输入法选词不会误提交。点击「语音输入」后，识别文字会先填入输入框，修改专业术语后由你确认发送。
+      </p>
+      <p>
+        <strong>3. 追问与评估报告</strong>：面试官会针对你的回答发起追问，追问不占用主问题题量。结束后可查看五维评估、具体改进建议并导出 Markdown 报告。
+      </p>
+      <p>
+        <strong>4. 记录保存与导出</strong>：面试结束后，评估报告与完整问答会自动保存在本机浏览器的「面试记录」中，可随时回看或导出 Markdown 报告。
+      </p>
 
-        <div className="modal-body">
-          <p>
-            <strong>1. 选择岗位与配置</strong>：支持 Java 后端开发与 Web 前端开发，可调整难度与主问题数。
-          </p>
-          <p>
-            <strong>2. 文字与语音交替作答</strong>：按 Enter 发送，Shift + Enter 换行，中文输入法选词不会误提交。点击「语音输入」后，识别文字会先填入输入框，修改专业术语后由你确认发送。
-          </p>
-          <p>
-            <strong>3. 追问与评估报告</strong>：面试官会针对你的回答发起追问，追问不占用主问题题量。结束后可查看五维评估、具体改进建议并导出 Markdown 报告。
-          </p>
-          <p>
-            <strong>4. 数据与模式</strong>：顶部右侧可查看当前是本地「演示模式」还是已连接团队后端。演示模式下的评分与示例建议仅用于流程体验。
-          </p>
+      <div className="help-dev-entry">
+        <div className="help-dev-meta">
+          <span className="help-dev-label">开发与联调设置</span>
+          <span className="help-dev-status">
+            当前：{mode === 'demo' ? '本地演示模式' : '后端服务'}
+          </span>
         </div>
-
-        <div className="modal-actions">
-          <button type="button" className="btn-primary" onClick={onClose}>
-            知道了
-          </button>
-        </div>
+        <button
+          type="button"
+          className="help-dev-trigger"
+          onClick={() => {
+            onClose();
+            onOpenModeSettings();
+          }}
+        >
+          <span>配置与自检</span>
+          <ChevronRightIcon size={14} strokeWidth={1.8} aria-hidden="true" />
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -106,7 +111,7 @@ export function ModeDialog({
 
   const handleCheckHealth = async () => {
     if (isCheckingHealth) return;
-    const targetUrl = draftUrl.trim() || 'http://127.0.0.1:8000';
+    const targetUrl = draftUrl.trim() || DEFAULT_API_BASE_URL;
     setIsCheckingHealth(true);
     setHealthFeedback(null);
     try {
@@ -127,164 +132,15 @@ export function ModeDialog({
     }
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mode-modal-title"
-      onClick={onClose}
-    >
-      <div className="modal-panel animate-in" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 id="mode-modal-title" className="modal-title">
-            运行模式与联调设置
-          </h2>
-          <button
-            type="button"
-            className="modal-close"
-            aria-label="关闭设置"
-            onClick={onClose}
-          >
-            <CloseIcon size={18} strokeWidth={1.7} />
-          </button>
-        </div>
-
-        <div className="modal-body">
-          <div className="field-group">
-            <span className="field-label">数据源模式</span>
-            <div className="option-strip" role="radiogroup" aria-label="数据源模式">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={draftMode === 'demo'}
-                className={`option-item ${draftMode === 'demo' ? 'is-selected' : ''}`}
-                onClick={() => setDraftMode('demo')}
-              >
-                演示模式（本地）
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={draftMode === 'api'}
-                className={`option-item ${draftMode === 'api' ? 'is-selected' : ''}`}
-                onClick={() => setDraftMode('api')}
-              >
-                后端模式（联调）
-              </button>
-            </div>
-          </div>
-
-          <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-            {draftMode === 'demo'
-              ? '使用本地演示引擎驱动多轮追问与示例报告，不依赖外部模型，报告页会明确标出「示例报告」。'
-              : '直连后端 /api/interviews、/messages、/report（统一解包 {code, msg, data}，单次超时 60 秒），完整展示真实提问、追问与五维评估。'}
-          </p>
-
-          {draftMode === 'api' && (
-            <div className="field-group">
-              <label htmlFor="api-base-url" className="field-label">
-                后端服务地址
-              </label>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input
-                  id="api-base-url"
-                  type="url"
-                  className="field-input"
-                  style={{ flex: 1 }}
-                  value={draftUrl}
-                  onChange={(e) => {
-                    setDraftUrl(e.target.value);
-                    setHealthFeedback(null);
-                  }}
-                  placeholder="http://127.0.0.1:8000"
-                />
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={handleCheckHealth}
-                  disabled={isCheckingHealth}
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  {isCheckingHealth ? '检测中…' : '检测连通'}
-                </button>
-              </div>
-              {healthFeedback && (
-                <p
-                  role="status"
-                  style={{
-                    marginTop: 6,
-                    fontSize: 13,
-                    color: healthFeedback.ok
-                      ? 'var(--ink-primary)'
-                      : 'var(--accent-terracotta)',
-                  }}
-                >
-                  {healthFeedback.ok ? '✓ ' : '✕ '}
-                  {healthFeedback.text}
-                </p>
-              )}
-            </div>
-          )}
-
-          <details className="qa-details">
-            <summary>异常状态自检开关（测试用）</summary>
-            <div className="qa-details-body">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={draftFaults.timeoutNextAnswer}
-                  onChange={(e) =>
-                    setDraftFaults((f) => ({
-                      ...f,
-                      timeoutNextAnswer: e.target.checked,
-                    }))
-                  }
-                />
-                <span>模拟下一次发送超时（验证原回答保留与重试）</span>
-              </label>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={draftFaults.failNextReport}
-                  onChange={(e) =>
-                    setDraftFaults((f) => ({
-                      ...f,
-                      failNextReport: e.target.checked,
-                    }))
-                  }
-                />
-                <span>模拟下一次报告获取失败（验证不补齐示例分数）</span>
-              </label>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={draftFaults.denyVoicePermission}
-                  onChange={(e) =>
-                    setDraftFaults((f) => ({
-                      ...f,
-                      denyVoicePermission: e.target.checked,
-                    }))
-                  }
-                />
-                <span>模拟麦克风授权被拒（验证降级回打字）</span>
-              </label>
-            </div>
-          </details>
-        </div>
-
-        <div className="modal-actions">
+    <Modal
+      open={open}
+      title="运行模式与联调设置"
+      titleId="mode-modal-title"
+      closeLabel="关闭设置"
+      onClose={onClose}
+      actions={
+        <>
           <button type="button" className="btn-secondary" onClick={onClose}>
             取消
           </button>
@@ -292,14 +148,113 @@ export function ModeDialog({
             type="button"
             className="btn-primary"
             onClick={() => {
-              onSave(draftMode, draftUrl.trim() || 'http://127.0.0.1:8000', draftFaults);
+              onSave(draftMode, draftUrl.trim() || DEFAULT_API_BASE_URL, draftFaults);
               onClose();
             }}
           >
             保存设置
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="field-group">
+        <span className="field-label">数据源模式</span>
+        <OptionStrip
+          ariaLabel="数据源模式"
+          options={MODE_OPTIONS}
+          value={draftMode}
+          onChange={setDraftMode}
+        />
       </div>
-    </div>
+
+      <p className="mode-dialog-desc">
+        {draftMode === 'demo'
+          ? '使用本地演示引擎驱动多轮追问与示例报告，不依赖外部模型，报告页会明确标出「示例报告」。'
+          : '直连后端 /api/interviews、/messages、/report（统一解包 {code, msg, data}，单次超时 60 秒），完整展示真实提问、追问与五维评估。'}
+      </p>
+
+      {draftMode === 'api' && (
+        <div className="field-group">
+          <label htmlFor="api-base-url" className="field-label">
+            后端服务地址
+          </label>
+          <div className="api-url-row">
+            <input
+              id="api-base-url"
+              type="url"
+              className="field-input api-url-input"
+              value={draftUrl}
+              onChange={(e) => {
+                setDraftUrl(e.target.value);
+                setHealthFeedback(null);
+              }}
+              placeholder={DEFAULT_API_BASE_URL}
+            />
+            <button
+              type="button"
+              className="btn-secondary api-health-btn"
+              onClick={handleCheckHealth}
+              disabled={isCheckingHealth}
+            >
+              {isCheckingHealth ? '检测中…' : '检测连通'}
+            </button>
+          </div>
+          {healthFeedback && (
+            <p
+              role="status"
+              className={`health-feedback${healthFeedback.ok ? '' : ' is-error'}`}
+            >
+              {healthFeedback.ok ? '✓ ' : '✕ '}
+              {healthFeedback.text}
+            </p>
+          )}
+        </div>
+      )}
+
+      <details className="qa-details">
+        <summary>异常状态自检开关（测试用）</summary>
+        <div className="qa-details-body">
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={draftFaults.timeoutNextAnswer}
+              onChange={(e) =>
+                setDraftFaults((f) => ({
+                  ...f,
+                  timeoutNextAnswer: e.target.checked,
+                }))
+              }
+            />
+            <span>模拟下一次发送超时（验证原回答保留与重试）</span>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={draftFaults.failNextReport}
+              onChange={(e) =>
+                setDraftFaults((f) => ({
+                  ...f,
+                  failNextReport: e.target.checked,
+                }))
+              }
+            />
+            <span>模拟下一次报告获取失败（验证不补齐示例分数）</span>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={draftFaults.denyVoicePermission}
+              onChange={(e) =>
+                setDraftFaults((f) => ({
+                  ...f,
+                  denyVoicePermission: e.target.checked,
+                }))
+              }
+            />
+            <span>模拟麦克风授权被拒（验证降级回打字）</span>
+          </label>
+        </div>
+      </details>
+    </Modal>
   );
 }

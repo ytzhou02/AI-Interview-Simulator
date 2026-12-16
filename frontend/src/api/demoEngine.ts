@@ -8,6 +8,7 @@ import type {
   RoleCode,
   StartSessionResponse,
 } from '../types/interview';
+import { computeOverallScore } from '../utils/report';
 
 interface DemoQuestionSpec {
   id: string;
@@ -688,6 +689,7 @@ interface DemoSessionState {
   }[];
 }
 
+const MAX_DEMO_SESSIONS = 20;
 const sessions = new Map<string, DemoSessionState>();
 
 function sleep(ms: number): Promise<void> {
@@ -727,6 +729,11 @@ export async function demoStartSession(
   const bank = QUESTION_BANK[config.role][config.difficulty];
   const selected = bank.slice(0, config.questionCount);
   const sessionId = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  if (sessions.size >= MAX_DEMO_SESSIONS) {
+    const oldestKey = sessions.keys().next().value;
+    if (oldestKey) sessions.delete(oldestKey);
+  }
 
   sessions.set(sessionId, {
     sessionId,
@@ -868,16 +875,8 @@ export async function demoFinishSession(
     communication: clamp(base + 2),
   };
 
-  const overallScore = Math.round(
-    (scores.technical +
-      scores.depth +
-      scores.logic +
-      scores.job_match +
-      scores.communication) /
-      5,
-  );
+  const overallScore = computeOverallScore(scores);
 
-  const firstAdvice = state?.triggeredAdvices[0];
   const defaultSuggestion =
     config.role === 'java_backend'
       ? '再答时可以补两步：先说明如何查看执行计划，再说明怎样在相同条件下比较查询耗时。'
@@ -902,11 +901,9 @@ export async function demoFinishSession(
             : `${item.title}，缺少定量观测手段或边界条件说明。`,
         )
       : [
-          firstAdvice?.quote
-            ? `回答中提到了「${firstAdvice.quote}」，但还缺少判断方案是否奏效的验证证据。`
-            : candidateAnswers.length > 0
-              ? `本场共完成 ${candidateAnswers.length} 轮作答，但在边界条件和可验证的指标依据上还可以再补全一层。`
-              : '本场尚未提交有效作答，建议至少完整回答 2 道主问题及其追问。',
+          candidateAnswers.length > 0
+            ? `本场共完成 ${candidateAnswers.length} 轮作答，但在边界条件和可验证的指标依据上还可以再补全一层。`
+            : '本场尚未提交有效作答，建议至少完整回答 2 道主问题及其追问。',
         ];
 
   const suggestions: string[] =

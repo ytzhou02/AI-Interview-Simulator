@@ -77,6 +77,8 @@ export const ChevronDownIcon = createIcon(<polyline points="6 9 12 15 18 9" />);
 
 export const ChevronUpIcon = createIcon(<polyline points="18 15 12 9 6 15" />);
 
+export const ChevronLeftIcon = createIcon(<polyline points="15 18 9 12 15 6" />);
+
 export const ChevronRightIcon = createIcon(<polyline points="9 18 15 12 9 6" />);
 
 export const DownloadIcon = createIcon(

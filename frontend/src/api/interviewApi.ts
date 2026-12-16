@@ -8,6 +8,7 @@ import type {
   ReportScores,
   StartSessionResponse,
 } from '../types/interview';
+import { computeOverallScore, SCORE_DIMENSIONS } from '../utils/report';
 import {
   demoFinishSession,
   demoStartSession,
@@ -22,8 +23,7 @@ export interface ApiClientOptions {
 
 const REQUEST_TIMEOUT_MS = 60000;
 const HEALTH_TIMEOUT_MS = 10000;
-
-const sessionTotalQuestions = new Map<string, number>();
+const DEFAULT_QUESTION_COUNT = 5;
 
 function unwrapEnvelope<T>(payload: unknown): T {
   if (payload && typeof payload === 'object' && 'code' in payload) {
@@ -42,59 +42,93 @@ function unwrapEnvelope<T>(payload: unknown): T {
   return payload as T;
 }
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
+async function parseHttpError(res: Response): Promise<string> {
+  let detail = `服务返回异常状态（HTTP ${res.status}）`;
+  try {
+    const errJson = (await res.json()) as {
+      msg?: unknown;
+      message?: unknown;
+      detail?: unknown;
+    };
+    if (typeof errJson.msg === 'string' && errJson.msg.trim()) {
+      detail = errJson.msg.trim();
+    } else if (typeof errJson.message === 'string' && errJson.message.trim()) {
+      detail = errJson.message.trim();
+    } else if (typeof errJson.detail === 'string' && errJson.detail.trim()) {
+      detail = errJson.detail.trim();
+    } else if (Array.isArray(errJson.detail) && errJson.detail.length > 0) {
+      const first = errJson.detail[0] as { msg?: unknown };
+      if (typeof first?.msg === 'string' && first.msg.trim()) {
+        detail = first.msg.trim();
+      }
+    }
+  } catch {
+    // 忽略非 JSON 错误体
+  }
+  return detail;
+}
+
+interface RequestJsonOptions {
+  url: string;
+  method: 'GET' | 'POST';
+  body?: unknown;
+  timeoutMs: number;
+  timeoutMessage: string;
+  networkErrorMessage: string;
+  formatHttpError?: (res: Response) => Promise<string> | string;
+}
+
+async function requestJson<T>({
+  url,
+  method,
+  body,
+  timeoutMs,
+  timeoutMessage,
+  networkErrorMessage,
+  formatHttpError = parseHttpError,
+}: RequestJsonOptions): Promise<T> {
   const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
+    const init: RequestInit = {
+      method,
       signal: controller.signal,
-    });
+    };
+    if (body !== undefined) {
+      init.headers = { 'Content-Type': 'application/json' };
+      init.body = JSON.stringify(body);
+    }
 
+    const res = await fetch(url, init);
     if (!res.ok) {
-      let detail = `服务返回异常状态（HTTP ${res.status}）`;
-      try {
-        const errJson = (await res.json()) as {
-          msg?: unknown;
-          message?: unknown;
-          detail?: unknown;
-        };
-        if (typeof errJson.msg === 'string' && errJson.msg.trim()) {
-          detail = errJson.msg.trim();
-        } else if (typeof errJson.message === 'string' && errJson.message.trim()) {
-          detail = errJson.message.trim();
-        } else if (typeof errJson.detail === 'string' && errJson.detail.trim()) {
-          detail = errJson.detail.trim();
-        } else if (Array.isArray(errJson.detail) && errJson.detail.length > 0) {
-          const first = errJson.detail[0] as { msg?: unknown };
-          if (typeof first?.msg === 'string' && first.msg.trim()) {
-            detail = first.msg.trim();
-          }
-        }
-      } catch {
-        // 忽略非 JSON 错误体
-      }
-      throw new Error(detail);
+      throw new Error(await formatHttpError(res));
     }
 
     const payload = (await res.json()) as unknown;
     return unwrapEnvelope<T>(payload);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('请求超时，服务器暂未在规定时间内响应。');
+      throw new Error(timeoutMessage);
     }
     if (err instanceof TypeError) {
-      throw new Error('无法连接到后端服务，请检查服务地址或网络连接。');
+      throw new Error(networkErrorMessage);
     }
     throw err;
   } finally {
     globalThis.clearTimeout(timer);
   }
+}
+
+function postJson<T>(url: string, body: unknown): Promise<T> {
+  return requestJson<T>({
+    url,
+    method: 'POST',
+    body,
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    timeoutMessage: '请求超时，服务器暂未在规定时间内响应。',
+    networkErrorMessage: '无法连接到后端服务，请检查服务地址或网络连接。',
+  });
 }
 
 function cleanBaseUrl(raw: string): string {
@@ -112,45 +146,23 @@ export async function checkBackendHealth(
 ): Promise<HealthCheckResult> {
   const base = cleanBaseUrl(baseUrl);
   const url = `${base}/api/health`;
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(
-    () => controller.abort(),
-    HEALTH_TIMEOUT_MS,
-  );
+  const data = await requestJson<Record<string, unknown>>({
+    url,
+    method: 'GET',
+    timeoutMs: HEALTH_TIMEOUT_MS,
+    timeoutMessage: '健康检查超时（10 秒未响应）。',
+    networkErrorMessage:
+      '无法连接到后端服务，请检查服务是否启动，以及后端 CORS 是否允许当前前端地址。',
+    formatHttpError: (res) =>
+      `HTTP ${res.status}（请确认后端路由已改为 GET /api/health）`,
+  });
 
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      signal: controller.signal,
-    });
+  const status =
+    data && typeof data === 'object' && typeof data.status === 'string'
+      ? data.status
+      : 'ok';
 
-    if (!res.ok) {
-      throw new Error(
-        `HTTP ${res.status}（请确认后端路由已改为 GET /api/health）`,
-      );
-    }
-
-    const payload = (await res.json()) as unknown;
-    const data = unwrapEnvelope<Record<string, unknown>>(payload);
-    const status =
-      data && typeof data === 'object' && typeof data.status === 'string'
-        ? data.status
-        : 'ok';
-
-    return { ok: status === 'ok', status, url };
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('健康检查超时（10 秒未响应）。');
-    }
-    if (err instanceof TypeError) {
-      throw new Error(
-        '无法连接到后端服务，请检查服务是否启动，以及后端 CORS 是否允许当前前端地址。',
-      );
-    }
-    throw err;
-  } finally {
-    globalThis.clearTimeout(timer);
-  }
+  return { ok: status === 'ok', status, url };
 }
 
 function readValidScore(value: unknown): number | null {
@@ -180,38 +192,19 @@ export function normalizeBackendReport(
   }
 
   const scoreMap = rawScores as Record<string, unknown>;
-  const technical = readValidScore(scoreMap.technical);
-  const depth = readValidScore(scoreMap.depth);
-  const logic = readValidScore(scoreMap.logic);
-  const job_match = readValidScore(scoreMap.job_match);
-  const communication = readValidScore(scoreMap.communication);
-
-  if (
-    technical === null ||
-    depth === null ||
-    logic === null ||
-    job_match === null ||
-    communication === null
-  ) {
-    throw new Error('后端返回的报告五维评分不完整，无法展示完整评估。');
+  const scores = {} as ReportScores;
+  for (const { key } of SCORE_DIMENSIONS) {
+    const val = readValidScore(scoreMap[key]);
+    if (val === null) {
+      throw new Error('后端返回的报告五维评分不完整，无法展示完整评估。');
+    }
+    scores[key] = val;
   }
-
-  const scores: ReportScores = {
-    technical,
-    depth,
-    logic,
-    job_match,
-    communication,
-  };
-
-  const overallScore = Math.round(
-    (technical + depth + logic + job_match + communication) / 5,
-  );
 
   return {
     sessionId,
     scores,
-    overallScore,
+    overallScore: computeOverallScore(scores),
     highlights: readStringList(raw.highlights),
     weaknesses: readStringList(raw.weaknesses),
     suggestions: readStringList(raw.suggestions),
@@ -246,8 +239,6 @@ export async function startInterview(
     );
   }
 
-  sessionTotalQuestions.set(sessionId, config.questionCount);
-
   return {
     sessionId,
     questionId: 'q-1',
@@ -260,8 +251,8 @@ export async function startInterview(
 export async function submitAnswer(
   params: {
     sessionId: string;
-    questionId?: string;
     answer: string;
+    totalQuestions?: number;
   },
   options: ApiClientOptions,
 ): Promise<AnswerResponse> {
@@ -282,9 +273,7 @@ export async function submitAnswer(
   const base = cleanBaseUrl(options.baseUrl);
   const raw = await postJson<Record<string, unknown>>(
     `${base}/api/interviews/${encodeURIComponent(params.sessionId)}/messages`,
-    {
-      message,
-    },
+    { message },
   );
 
   const shouldFinish = Boolean(raw?.should_finish ?? false);
@@ -298,7 +287,7 @@ export async function submitAnswer(
     throw new Error('后端未返回下一轮提问内容，请稍后重试。');
   }
 
-  const totalQuestions = sessionTotalQuestions.get(params.sessionId) ?? 5;
+  const totalQuestions = params.totalQuestions ?? DEFAULT_QUESTION_COUNT;
   const mainQuestionIndex =
     turnCount !== undefined
       ? Math.min(totalQuestions, Math.max(1, turnCount + 1))

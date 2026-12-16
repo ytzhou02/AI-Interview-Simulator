@@ -1,0 +1,248 @@
+/* ==========================================================================
+   轻量弹窗 — 仅在确认结束、帮助、运行模式配置时出现
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-modal);
+  box-shadow: var(--shadow-overlay);
+  padding: 24px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.modal-close {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-btn);
+  color: var(--ink-secondary);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.modal-close:hover {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.modal-body {
+  margin-top: 14px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--ink-body);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-draft-warning {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--danger-ink);
+}
+
+.modal-actions {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 轻量二次确认弹窗（对齐 Claude 确认弹框的圆角与柔和层级） */
+.modal-panel.is-confirm {
+  max-width: 440px;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 22px 24px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.14), 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.modal-panel.is-confirm .modal-title {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.modal-panel.is-confirm .modal-body {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #666666;
+  gap: 8px;
+}
+
+.modal-panel.is-confirm .modal-actions {
+  margin-top: 22px;
+  gap: 8px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.field-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-control);
+  background-color: var(--bg-paper);
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--ink-primary);
+}
+
+.mode-dialog-desc {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.api-url-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.api-url-input {
+  flex: 1;
+}
+
+.api-health-btn {
+  white-space: nowrap;
+}
+
+.health-feedback {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ink-primary);
+}
+
+.health-feedback.is-error {
+  color: var(--accent-terracotta);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  margin-top: 4px;
+  accent-color: var(--ink-primary);
+}
+
+.qa-details {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.qa-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  list-style: none;
+}
+
+.qa-details-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 说明弹窗内的次级联调入口 */
+.help-dev-entry {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.help-dev-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.help-dev-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.help-dev-status {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.help-dev-trigger {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-btn);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-body);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.help-dev-trigger:hover {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}

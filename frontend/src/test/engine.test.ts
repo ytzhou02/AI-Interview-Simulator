@@ -12,6 +12,7 @@ import {
   submitAnswer,
 } from '../api/interviewApi';
 import { estimateMinutes, ROLE_PRESETS } from '../data/presets';
+import { computeOverallScore, isValidReport } from '../utils/report';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,8 +20,8 @@ afterEach(() => {
 
 describe('演示引擎与接口契约单元测试', () => {
   it('双岗位配置与预计时长计算正确且内容存在实质差异', () => {
-    const javaSample = ROLE_PRESETS.java_backend.sampleByDifficulty.intermediate.question;
-    const webSample = ROLE_PRESETS.web_frontend.sampleByDifficulty.intermediate.question;
+    const javaSample = ROLE_PRESETS.java_backend.samplesByDifficulty.intermediate[0].question;
+    const webSample = ROLE_PRESETS.web_frontend.samplesByDifficulty.intermediate[0].question;
 
     expect(javaSample).toContain('订单');
     expect(webSample).toContain('白屏');
@@ -243,7 +244,11 @@ describe('演示引擎与接口契约单元测试', () => {
     );
 
     const turn1 = await submitAnswer(
-      { sessionId: 'sid-101', answer: '并发写会丢数据，可用 ConcurrentHashMap。' },
+      {
+        sessionId: 'sid-101',
+        answer: '并发写会丢数据，可用 ConcurrentHashMap。',
+        totalQuestions: started.totalQuestions,
+      },
       apiOptions,
     );
     expect(turn1.shouldFinish).toBe(false);
@@ -347,5 +352,36 @@ describe('演示引擎与接口契约单元测试', () => {
       status: 'ok',
       url: 'http://127.0.0.1:8000/api/health',
     });
+  });
+
+  it('五维综合分计算与报告结构校验行为一致', () => {
+    expect(
+      computeOverallScore({
+        technical: 85,
+        depth: 72,
+        logic: 80,
+        job_match: 78,
+        communication: 82,
+      }),
+    ).toBe(79);
+    expect(isValidReport(null)).toBe(false);
+    expect(
+      isValidReport({
+        sessionId: 's1',
+        scores: {
+          technical: 80,
+          depth: 80,
+          logic: 80,
+          job_match: 80,
+          communication: Number.NaN,
+        },
+        overallScore: 80,
+        highlights: [],
+        weaknesses: [],
+        suggestions: [],
+        isDemoReport: false,
+        generatedAt: Date.now(),
+      }),
+    ).toBe(false);
   });
 });

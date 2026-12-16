@@ -4,6 +4,8 @@ const RECORDS_KEY = 'mianshiban_records_v1';
 const SETTINGS_KEY = 'mianshiban_settings_v1';
 const VOICE_CONSENT_KEY = 'mianshiban_voice_consent_v1';
 
+export const DEFAULT_API_BASE_URL = 'http://127.0.0.1:8000';
+
 export interface AppSettings {
   mode: AppMode;
   apiBaseUrl: string;
@@ -21,7 +23,7 @@ export function loadRecords(): InterviewRecord[] {
   }
 }
 
-export function saveRecords(records: InterviewRecord[]): void {
+function saveRecords(records: InterviewRecord[]): void {
   try {
     window.localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
   } catch {
@@ -47,21 +49,13 @@ export function updateRecordReport(
   return next;
 }
 
-export function clearAllRecords(): void {
-  try {
-    window.localStorage.removeItem(RECORDS_KEY);
-  } catch {
-    // ignore
-  }
-}
-
 export function loadSettings(): AppSettings {
   const envMode = import.meta.env.VITE_APP_MODE === 'api' ? 'api' : 'demo';
   const envUrl =
     typeof import.meta.env.VITE_API_BASE_URL === 'string' &&
     import.meta.env.VITE_API_BASE_URL.trim()
       ? import.meta.env.VITE_API_BASE_URL.trim()
-      : 'http://127.0.0.1:8000';
+      : DEFAULT_API_BASE_URL;
 
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);

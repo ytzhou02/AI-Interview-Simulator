@@ -68,7 +68,11 @@ def load_question_bank(role: Role) -> list[Question]:
         questions = content["questions"]
         if content["role"] != role or not isinstance(questions, list) or not questions:
             raise ValueError
-        return [Question.model_validate(item) for item in questions]
+        bank = [Question.model_validate(item) for item in questions]
+        prefix = role.split("_")[0] + "_"
+        if any(not q.id.startswith(prefix) for q in bank) or len({q.id for q in bank}) != len(bank):
+            raise ValueError("题号与岗位不符或存在重复题号")
+        return bank
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(500, f"正式题库缺失或格式错误：{path.name}") from exc
 
@@ -83,6 +87,8 @@ Score = Annotated[int, Field(strict=True, ge=0, le=100)]
 
 
 class Question(BaseModel):
+    id: str = Field(pattern=r"^(java|web)_[0-9]{3}$")
+    type: Literal["technical", "project", "scenario", "behavior"]
     question: Text
     difficulty: Difficulty
     topic: Text

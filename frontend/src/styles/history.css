@@ -349,7 +349,7 @@
 }
 
 .history-review-body {
-  max-width: 820px;
+  max-width: var(--report-content-max);
   margin: 0 auto;
   container-type: inline-size;
   container-name: history-review;
@@ -388,6 +388,12 @@
 
   .history-review-body .report-score-num {
     font-size: 40px;
+  }
+
+  .history-review-body .report-headline-title,
+  .history-review-body .strength-item,
+  .history-review-body .improvement-text {
+    text-align: left;
   }
 }
 

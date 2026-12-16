@@ -3,7 +3,7 @@
    ========================================================================== */
 .report-shell {
   width: 100%;
-  max-width: 920px;
+  max-width: calc(var(--report-content-max) + 56px);
   margin: 0 auto;
   padding: 40px 28px 64px;
 }
@@ -81,8 +81,6 @@
   font-weight: 500;
   line-height: 1.7;
   color: var(--ink-primary);
-  max-width: var(--reading-max);
-  text-wrap: pretty;
 }
 
 /* 五维对齐成绩单 */
@@ -151,7 +149,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: var(--reading-max);
 }
 
 .strength-item {
@@ -177,7 +174,6 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
-  max-width: 720px;
 }
 
 .improvement-item {
@@ -197,6 +193,13 @@
   color: var(--ink-body);
 }
 
+/* 桌面端报告正文两端对齐，移动端回退左对齐避免拉松字距 */
+.report-headline-title,
+.strength-item,
+.improvement-text {
+  text-align: justify;
+}
+
 .transcript-toggle {
   display: inline-flex;
   align-items: center;
@@ -212,7 +215,6 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: var(--reading-max);
 }
 
 .transcript-list.is-standalone {
@@ -284,6 +286,12 @@
 
   .report-score-num {
     font-size: 40px;
+  }
+
+  .report-headline-title,
+  .strength-item,
+  .improvement-text {
+    text-align: left;
   }
 }
 

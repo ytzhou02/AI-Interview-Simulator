@@ -15,6 +15,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
+# 支持从项目根目录和 backend 目录两种启动方式。
+if __package__:
+    from .retrieval import load_chunks, retrieve
+else:
+    from retrieval import load_chunks, retrieve
+
 # 本机环境变量优先，其次读取 backend/.env，兼容根目录配置。
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / "backend" / ".env")
@@ -167,7 +173,7 @@ def start_interview(body: StartRequest):
     opening = first.question
     system = (
         f"你是{role_label}面试官。本次共 {question_count} 轮，难度为 {body.difficulty or first.difficulty}。"
-        "只输出一个简短的中文追问。紧扣最后一次回答中实际提到的做法、判断或疑点，"
+        "只输出一句中文问句，只用一个问号，不给出备选答案。紧扣最后一次回答中实际提到的做法、判断或疑点，"
         "选一个尚未解释的原因、边界、取舍或验证方式深入追问。不要编造候选人说过的内容。"
         "若回答含糊或表示不会，沿上一题拆成更具体的小场景，给出切入点。"
         "先核对所有历史问答，跳过已经回答的内容，禁止换个说法重复提问。"
@@ -181,6 +187,7 @@ def start_interview(body: StartRequest):
     SESSIONS[sid] = {
         "role": body.role,
         "reference": first.reference_answer,
+        "opening_id": first.id,
         "bank_questions": [s for q in bank for s in (q.question, *q.follow_up)],
         "lock": Lock(),
         "max_rounds": question_count,
@@ -202,7 +209,14 @@ def follow_up(session: dict, user: dict) -> str:
     messages = session["messages"]
     asked = [m["content"] for m in messages if m["role"] == "assistant"]
     blocked = [normalize_question(q) for q in session["bank_questions"] + asked]
-    reply = complete([*messages, user])
+    chunks = load_chunks(session["role"])
+    sources = retrieve(chunks, user["content"], session["opening_id"])
+    # 只在本次请求中注入资料，避免它进入历史消息或评分记录。
+    system = messages[0]["content"]
+    if sources:
+        system += "\n以下为内部参考，优先沿最新回答追问，跳过无关材料：\n"
+        system += "\n\n".join(chunk.text for chunk in sources)
+    reply = complete([{"role": "system", "content": system}, *messages[1:], user])
     normalized = normalize_question(reply)
     if normalized and not any(q and q in normalized for q in blocked):
         return reply

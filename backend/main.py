@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import random
 import re
@@ -12,8 +13,9 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
 
 # 支持从项目根目录和 backend 目录两种启动方式。
 if __package__:
@@ -90,7 +92,7 @@ def count_answers(messages: list[dict]) -> int:
 
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-Score = Annotated[int, Field(strict=True, ge=0, le=100)]
+Score = Annotated[int, Field(ge=0, le=100)]
 
 
 class Question(BaseModel):
@@ -111,6 +113,14 @@ class Scores(BaseModel):
     job_match: Score
     communication: Score
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean(cls, value: object) -> object:
+        # 允许 85.0 转为整数，同时避免布尔值被转换为 0 或 1。
+        if isinstance(value, bool):
+            raise ValueError("评分不能是布尔值")
+        return value
+
 
 class Report(BaseModel):
     """只序列化约定的字段，忽略模型额外返回的总分等内容。"""
@@ -118,6 +128,11 @@ class Report(BaseModel):
     highlights: list[Text] = Field(min_length=1, max_length=3)
     weaknesses: list[Text] = Field(min_length=1, max_length=3)
     suggestions: list[Text] = Field(min_length=1)
+
+    @field_validator("highlights", "weaknesses", mode="before")
+    @classmethod
+    def limit_feedback(cls, value: object) -> object:
+        return value[:3] if isinstance(value, list) else value
 
 
 def complete(messages: list[dict], *, scoring: bool = False) -> str:
@@ -276,7 +291,12 @@ def report(session_id: str):
             raise HTTPException(400, "至少回答一轮后才能生成报告")
         # 前端支持提前结束。报告成功后封存会话，重复请求复用同一份结果。
         if not session.get("report"):
-            session["report"] = generate_report(session)
+            try:
+                session["report"] = generate_report(session)
+            except HTTPException as exc:
+                if exc.status_code != 502:
+                    raise
+                return JSONResponse(status_code=502, content={"detail": exc.detail, "msg": exc.detail})
         return envelope(session["report"])
 
 
@@ -299,4 +319,5 @@ def generate_report(session: dict) -> dict:
     try:
         return Report.model_validate_json(raw).model_dump()
     except ValidationError as exc:
+        logging.getLogger(__name__).warning("报告校验失败，模型原始返回前 500 字：%s", raw[:500])
         raise HTTPException(502, "模型返回的报告格式不正确，请重试") from exc

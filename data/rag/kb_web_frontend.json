@@ -1,0 +1,322 @@
+{
+  "role": "web_frontend",
+  "chunks": [
+    {
+      "id": "web_kb_001",
+      "question_id": "web_001",
+      "type": "technical",
+      "topic": "HTML",
+      "difficulty": "basic",
+      "keywords": [
+        "语义化",
+        "无障碍",
+        "SEO",
+        "aria",
+        "标签语义"
+      ],
+      "text": "题目：什么是 HTML 语义化？为什么要语义化？\n关键词：语义化、无障碍、SEO、aria、标签语义\n参考答案：语义化就是用「表达含义」的标签去写结构，而不是全用 div。比如页面头部用 header、导航用 nav、主体内容用 main、一篇可独立分发的文章用 article、侧边附属信息用 aside、底部用 footer。好处我一般说三个：一是 SEO，爬虫能更准地解析页面结构，知道哪块是正文、哪块是导航，但要注意它不是直接提升排名；二是无障碍，屏幕阅读器可以按 landmark 跳转，键盘用户也能快速定位；三是可维护性，别人看标签就知道结构，不用数 div 嵌套。另外 main 一个页面只应该有一个，section 最好带标题，否则语义就虚了。语义标签确实表达不了的时候才补 aria-label，能用原生标签就别用 aria 硬凑。\n追问：1. 什么时候必须用 aria-label？举个例子。；2. main 和 section 的区别是什么？页面能有几个 main？；3. 语义化能直接让百度排名上升吗？如果不能，准确的说法是什么？"
+    },
+    {
+      "id": "web_kb_002",
+      "question_id": "web_002",
+      "type": "technical",
+      "topic": "CSS",
+      "difficulty": "basic",
+      "keywords": [
+        "盒模型",
+        "box-sizing",
+        "content-box",
+        "border-box",
+        "offsetWidth",
+        "居中"
+      ],
+      "text": "题目：CSS 盒模型是什么？标准盒模型和怪异盒模型有什么区别？\n关键词：盒模型、box-sizing、content-box、border-box、offsetWidth、居中\n参考答案：盒模型由内到外是 content、padding、border、margin 四层。区别在于 width 到底指哪一层。content-box 是浏览器默认值，width 只等于内容宽度，你再加 padding 和 border 会把盒子撑大：比如 width 100、padding 20、border 1，实际占位是 100 + 40 + 2 = 142px，所以经常出现「设了 100% 宽度还溢出」的问题。border-box 下 width 已经把 padding 和 border 算进去了，等于最终占位宽，但不包含 margin。所以工程上一般全局 `* { box-sizing: border-box }`，布局就变成所见即所得，不用到处减 padding。顺带一提，offsetWidth 包含 border 和滚动条，clientWidth 不含 border，取内容可视宽时别用错。\n追问：1. offsetWidth 和 clientWidth 差在哪？什么时候会不一样？；2. 父元素宽 200px，子元素 width:100% 加 padding:10px，子元素实际占多宽？；3. border-box 的 width 包含 margin 吗？margin 在布局里怎么算？"
+    },
+    {
+      "id": "web_kb_003",
+      "question_id": "web_003",
+      "type": "technical",
+      "topic": "TypeScript",
+      "difficulty": "intermediate",
+      "keywords": [
+        "any",
+        "unknown",
+        "never",
+        "泛型约束",
+        "类型收窄",
+        "类型守卫"
+      ],
+      "text": "题目：TypeScript 里 any、unknown、never 有什么区别？泛型约束怎么用？\n关键词：any、unknown、never、泛型约束、类型收窄、类型守卫\n参考答案：any 是「关掉类型检查」，它既能赋值给任何类型，也能接收任何类型，用了它 TS 就不管你了。unknown 是类型安全的 any，什么值都能赋给它，但你不能直接用它，必须先收窄——比如 typeof 判断成 string、instanceof 判断成数组，或者用类型守卫函数，不然直接访问属性会编译报错。never 表示「不可能有值」，典型是函数抛异常或者死循环，它是所有类型的子类型，所以可以赋给任何类型；常用来做穷尽检查，switch 里所有分支都写了之后，default 里把变量赋给 never 就会提示你漏了分支。泛型约束我用 extends，比如 <T extends { id: number }>，保证传进来的类型一定有 id，不然函数体里访问 T.id 就编译不过。\n追问：1. unknown 具体怎么收窄？写一段你实际用过的代码。；2. 泛型约束和泛型默认值有什么区别？什么时候两个一起用？；3. 如果 unknown 和 any 一样，那 TS 为什么还要造一个 unknown？"
+    },
+    {
+      "id": "web_kb_004",
+      "question_id": "web_004",
+      "type": "technical",
+      "topic": "JavaScript",
+      "difficulty": "intermediate",
+      "keywords": [
+        "闭包",
+        "词法作用域",
+        "防抖节流",
+        "内存泄漏",
+        "循环闭包"
+      ],
+      "text": "题目：什么是闭包？有什么用处？有什么坑？\n关键词：闭包、词法作用域、防抖节流、内存泄漏、循环闭包\n参考答案：闭包本质是函数加上它定义时的词法环境：内层函数引用了外层函数的变量，即使外层函数已经 return 了，这些变量也不会被销毁，因为还被人引用着。用处挺多：做私有变量，外部只能通过我暴露的方法改；做柯里化；防抖节流里把 timer 存在闭包里，不会污染全局；还有以前的模块模式。坑主要是两个：一是 var 时代的循环闭包，所有回调共享同一个 i，最后都输出最后的值，用 let 或者 IIFE 每次创建新绑定就能解决；二是内存问题，但要说清楚——不是闭包一定泄漏，而是闭包延长了变量生命周期，如果它抱着一个大对象、或者注册了事件监听没解绑、定时器没清，那才会真泄漏。\n追问：1. 防抖是怎么用闭包保存 timer 的？写一下核心几行。；2. 为什么 let 能解决循环闭包？它每次循环创建了什么？；3. 那你写个闭包，它会泄漏吗？什么条件下才泄漏？"
+    },
+    {
+      "id": "web_kb_005",
+      "question_id": "web_005",
+      "type": "technical",
+      "topic": "JavaScript",
+      "difficulty": "intermediate",
+      "keywords": [
+        "原型",
+        "原型链",
+        "prototype",
+        "__proto__",
+        "instanceof",
+        "class"
+      ],
+      "text": "题目：讲一讲原型和原型链。\n关键词：原型、原型链、prototype、__proto__、instanceof、class\n参考答案：每个构造函数身上有个 prototype 属性，它是个对象；实例创建时内部会有一个 [[Prototype]] 指向这个对象，平时用 Object.getPrototypeOf 取，__proto__ 只是历史遗留的访问器。访问属性时，先看自己身上有没有，没有就顺着 [[Prototype]] 往上找，一直找到 Object.prototype，再往上就是 null，这就是原型链。它其实就是 JS 的继承机制：把公共方法挂在 prototype 上，所有实例共享一份，不用每个实例都复制。instanceof 就是沿这条链判断构造函数的 prototype 在不在链上。class 是语法糖，编译后还是这套东西，只不过不能直接改。也正因为如此，Object.create(null) 创建的对象没有原型链，调 toString 会直接报错。\n追问：1. 手写一个 instanceof，核心思路是什么？；2. 为什么方法要挂在 prototype 上，而不是写在构造函数里？；3. 实例的 __proto__ 和构造函数的 prototype 是同一个东西吗？谁指向谁？"
+    },
+    {
+      "id": "web_kb_006",
+      "question_id": "web_006",
+      "type": "technical",
+      "topic": "JavaScript",
+      "difficulty": "challenge",
+      "keywords": [
+        "事件循环",
+        "宏任务",
+        "微任务",
+        "Promise",
+        "await",
+        "渲染"
+      ],
+      "text": "题目：什么是事件循环？宏任务和微任务的执行顺序是什么？\n关键词：事件循环、宏任务、微任务、Promise、await、渲染\n参考答案：JS 是单线程，靠事件循环把异步任务排队执行。准确顺序是：先执行同步代码，它本身属于当前这个宏任务；同步执行完，把微任务队列清空；然后浏览器可能渲染；再取下一个宏任务。所以不是「微任务永远先于宏任务」，而是「当前宏任务结束后一定先清微任务」。Promise.then、queueMicrotask 是微任务，setTimeout、setInterval、点击事件是宏任务。async/await 的话，await 后面的代码相当于 then 的回调，也进微任务。所以 `Promise.resolve().then()` 一定比 `setTimeout(..., 0)` 先打印，哪怕 setTimeout 写在前。Node 里还有一点不一样，process.nextTick 比 Promise 更优先，setImmediate 在 check 阶段跑。\n追问：1. Node 里 process.nextTick 和 Promise.then 谁先？为什么这么设计？；2. 微任务为什么必须在渲染之前清空？如果微任务里再产生微任务会怎样？；3. setTimeout 写在前面，为什么输出反而在后面？"
+    },
+    {
+      "id": "web_kb_007",
+      "question_id": "web_007",
+      "type": "technical",
+      "topic": "JavaScript",
+      "difficulty": "intermediate",
+      "keywords": [
+        "this",
+        "箭头函数",
+        "call",
+        "apply",
+        "bind",
+        "严格模式"
+      ],
+      "text": "题目：this 的指向有哪几种情况？怎么改变？\n关键词：this、箭头函数、call、apply、bind、严格模式\n参考答案：this 的指向看调用方式，不看定义位置。普通调用时，非严格模式指向 window，严格模式是 undefined；作为对象方法调用，指向点前面的那个对象；用 call、apply、bind 显式指定；用 new 则指向新创建的对象；箭头函数比较特殊，它没有自己的 this，取的是定义时外层作用域的 this，而且用 call、apply 都改不了。call 和 apply 都是立即执行，区别只是参数一个是逐个传、一个是数组；bind 不执行，返回一个新函数，还能预置参数。实际最容易踩的是丢 this：把 obj.method 直接传给 setTimeout，调用时变成了普通调用，this 就没了，解决办法是 bind、箭头函数包一层，或者用闭包保存 self。\n追问：1. 严格模式下 this 为什么是 undefined？这是好事还是坑？；2. new 的优先级比 bind 高还是低？怎么验证？；3. `const f = () => this`，`f.call({a:1})` 里的 this 是什么？"
+    },
+    {
+      "id": "web_kb_008",
+      "question_id": "web_008",
+      "type": "technical",
+      "topic": "浏览器",
+      "difficulty": "intermediate",
+      "keywords": [
+        "跨域",
+        "同源策略",
+        "CORS",
+        "预检",
+        "反向代理",
+        "JSONP"
+      ],
+      "text": "题目：什么是跨域？有哪些解决方式？\n关键词：跨域、同源策略、CORS、预检、反向代理、JSONP\n参考答案：跨域是浏览器同源策略导致的：协议、域名、端口只要有一个不同就算跨域，注意是浏览器在拦，服务端之间的 HTTP 调用没有跨域这回事。主流解法是 CORS，服务端返回 Access-Control-Allow-Origin，复杂请求之前浏览器还会先发一个 OPTIONS 预检，看服务端允不允许这些方法和头部；开发环境我一般用 devServer 的 proxy，生产用 Nginx 反向代理，让请求变成同源；JSONP 是老方案，靠 script 标签，只能 GET，现在基本不用了。另外要带 cookie 时，Allow-Origin 不能写 *，必须写具体域名并且允许凭证，否则浏览器会拒收。\n追问：1. 什么情况下会触发预检？预检结果能缓存吗？；2. 生产环境不改服务端代码，还有什么办法？代价是什么？；3. 那为什么用 Postman 调同一个接口就不报跨域？"
+    },
+    {
+      "id": "web_kb_009",
+      "question_id": "web_009",
+      "type": "technical",
+      "topic": "浏览器",
+      "difficulty": "intermediate",
+      "keywords": [
+        "渲染流程",
+        "DOM",
+        "CSSOM",
+        "重排重绘",
+        "defer",
+        "async"
+      ],
+      "text": "题目：从输入 URL 到页面显示，中间发生了什么？\n关键词：渲染流程、DOM、CSSOM、重排重绘、defer、async\n参考答案：分三段。网络段：先 DNS 解析拿 IP，再 TCP 三次握手，HTTPS 还要 TLS 握手，然后发 HTTP 请求、拿响应。解析段：HTML 一边下载一边解析成 DOM，CSS 同时解析成 CSSOM，这两个是并行的。渲染段：DOM 和 CSSOM 合成渲染树，然后布局算位置和大小，再绘制，最后合成上屏。这里有两个关键点：JS 会阻塞 HTML 解析，所以脚本一般放底部或者用 defer、async；CSS 会阻塞渲染但不阻塞解析，所以关键 CSS 最好内联。另外重排是几何变化、重绘只是外观变化，用 transform 和 opacity 能走合成层，跳过重排重绘。\n追问：1. defer 和 async 的执行时机差在哪？什么时候必须用 defer？；2. 哪些操作一定会触发重排？怎么批量修改样式减少重排？；3. 响应回来之后，浏览器第一步做什么？"
+    },
+    {
+      "id": "web_kb_010",
+      "question_id": "web_010",
+      "type": "technical",
+      "topic": "浏览器",
+      "difficulty": "intermediate",
+      "keywords": [
+        "强缓存",
+        "协商缓存",
+        "Cache-Control",
+        "ETag",
+        "304",
+        "no-cache"
+      ],
+      "text": "题目：强缓存和协商缓存有什么区别？\n关键词：强缓存、协商缓存、Cache-Control、ETag、304、no-cache\n参考答案：强缓存是不发请求的：响应头 Cache-Control 或 Expires 没过期，浏览器直接用本地副本，速度最快。协商缓存要发请求：带 If-None-Match 或 If-Modified-Since 去问服务器，没变就返回 304，浏览器继续用本地的那份，省的是响应体不是请求。区别就在这：强缓存连请求都不发，协商缓存一定发。优先级上 Cache-Control 高于 Expires，ETag 比 Last-Modified 精确，因为它是内容指纹，而 Last-Modified 只到秒级、还可能是文件复制导致时间变了内容没变。这里有个高频误区：no-cache 不是不缓存，是每次都要校验；完全不存是 no-store。工程上我一般静态资源文件名带 hash 配一年 max-age，index.html 设 no-cache，这样发版能立刻生效。\n追问：1. no-cache 和 no-store 哪个更狠？什么场景必须用 no-store？；2. 既然 ETag 更准，为什么很多服务只给 Last-Modified？集群下 ETag 有什么坑？；3. 协商缓存如果连请求都不发，服务器怎么知道内容变没变？"
+    },
+    {
+      "id": "web_kb_011",
+      "question_id": "web_011",
+      "type": "technical",
+      "topic": "框架",
+      "difficulty": "challenge",
+      "keywords": [
+        "Vue响应式",
+        "Proxy",
+        "defineProperty",
+        "依赖收集",
+        "React更新机制",
+        "ref",
+        "reactive"
+      ],
+      "text": "题目：Vue 的响应式原理是什么？它和 React 的更新机制有什么本质区别？\n关键词：Vue响应式、Proxy、defineProperty、依赖收集、React更新机制、ref、reactive\n参考答案：Vue2 是用 Object.defineProperty 把 data 里每个属性改写成 getter/setter，getter 里做依赖收集，谁读了我就记下来，setter 里通知 Watcher 去更新。它的短板很明显：新增属性、删除属性、直接改数组下标都不会触发，所以 Vue2 提供了 $set，还重写了 7 个数组方法。Vue3 换成 Proxy 代理整个对象，新增、删除、数组索引、Map/Set 都能拦到，所以这些坑基本没了。和 React 的本质区别是更新粒度：Vue 是组件级依赖收集，改了哪个数据能精确知道哪个组件用了它；React 是 setState 之后从该组件开始自顶向下 re-render，需要 memo、useMemo 手动挡掉不必要的渲染。所以 Vue 一般不写 shouldComponentUpdate，React 里这个优化是必要的。\n追问：1. Vue 的依赖收集发生在什么时机？为什么说它是组件级的？；2. reactive 解构为什么丢响应？toRefs 做了什么？；3. Proxy 到底比 defineProperty 强在哪？是性能还是能力？"
+    },
+    {
+      "id": "web_kb_012",
+      "question_id": "web_012",
+      "type": "technical",
+      "topic": "工程化",
+      "difficulty": "intermediate",
+      "keywords": [
+        "Vite",
+        "Webpack",
+        "ESM",
+        "构建工具",
+        "依赖预构建",
+        "热更新",
+        "TreeShaking"
+      ],
+      "text": "题目：Vite 为什么比 Webpack 启动快？两者在生产构建上有什么差别？\n关键词：Vite、Webpack、ESM、构建工具、依赖预构建、热更新、TreeShaking\n参考答案：差别在开发阶段的思路。Webpack 启动时先把整个依赖图分析完、打包成 bundle 再起 dev server，项目一大，光启动就要几十秒。Vite 反过来：开发环境利用浏览器原生支持 ESM，浏览器请求哪个模块才编译哪个，所以启动几乎是秒开；它还会做依赖预构建，用 esbuild 把 CommonJS 的包转成 ESM 并合并请求，避免一个库发几百个请求。但要注意，Vite 生产构建还是用 Rollup 打包的，不是按需编译，所以两个工具的差别主要在执行时机，不是最终产物形态。热更新上 Vite 也更精确，改一个文件只失效那个模块，Webpack 要沿依赖链重建。\n追问：1. 依赖预构建解决了什么问题？不预构建会看到什么现象？；2. Vite 开发和生产机制不一样，会带来什么风险？怎么避免？；3. 如果 Vite 生产也按需编译，那线上首屏会怎样？"
+    },
+    {
+      "id": "web_kb_013",
+      "question_id": "web_013",
+      "type": "project",
+      "topic": "项目设计",
+      "difficulty": "intermediate",
+      "keywords": [
+        "STAR",
+        "项目架构",
+        "组件拆分",
+        "工程化",
+        "个人贡献",
+        "量化"
+      ],
+      "text": "题目：挑一个你做得最深的项目，讲讲架构和你负责的部分。\n关键词：STAR、项目架构、组件拆分、工程化、个人贡献、量化\n参考答案：我做的是校园二手交易平台的前端，大概日活三四百，主要是学生发闲置和站内私信。我负责商品列表、详情和发布三个页面，加上公共组件库里的图片上传和骨架屏，粗略算是前端两个人的一半工作量。技术栈是 Vue3 + Vite + Pinia，选 Vite 是因为冷启动要快，我们经常要重启；Pinia 是因为它的 store 是模块化的，商品和用户两个域不互相污染。工程化上我配了 ESLint + prettier 的提交前检查，还有路由级懒加载，首屏主包从 800KB 降到 320KB。列表页我做了虚拟滚动和图片懒加载，滚动时的掉帧从明显变成基本感知不到。最麻烦的其实是图片上传的并发和压缩，这块我单独写了个 hook。\n追问：1. 主包从 800KB 降到 320KB 是怎么测的？拆成了哪几个 chunk？；2. 挑一个你写的组件，讲讲 props 怎么设计、状态放哪、异常怎么处理。；3. 如果用户量涨十倍，你这个前端最先撑不住的是哪一块？"
+    },
+    {
+      "id": "web_kb_014",
+      "question_id": "web_014",
+      "type": "project",
+      "topic": "问题排查",
+      "difficulty": "intermediate",
+      "keywords": [
+        "DevTools",
+        "断点",
+        "Network",
+        "Performance",
+        "sourcemap",
+        "复盘"
+      ],
+      "text": "题目：你排查过最难的一个前端 bug 是什么？怎么定位的？\n关键词：DevTools、断点、Network、Performance、sourcemap、复盘\n参考答案：有个页面在 iOS Safari 上偶发白屏，安卓正常，本地也复现不了。我先确认影响面：只有 iOS 15 以下、而且是从微信里打开才出现，量大概是千分之几。然后用真机连 Safari 远程调试，发现报错是 `SyntaxError: Unexpected token`，定位到某个第三方 SDK 用了可选链，而低版本内核不支持。进一步看构建配置，发现 babel 的 targets 把 iOS 15 排除了，所以没降级。根因是 browserslist 配置和实际用户机型不匹配，加上这个 SDK 是动态注入的，绕过了主包的转译。修法是补 targets、加 polyfill、并给动态脚本加 try/catch 兜底。之后我把真实用户 UA 分布拉出来重设了 browserslist，还接了个错误监控，白屏能直接看到堆栈。\n追问：1. 你怎么证明根因就是它？有没有可能是时间上巧合？；2. 线上代码是压缩过的，你怎么还原到具体哪一行？；3. 刷新能恢复说明什么？你怎么保证它不复发？"
+    },
+    {
+      "id": "web_kb_015",
+      "question_id": "web_015",
+      "type": "project",
+      "topic": "优化改进",
+      "difficulty": "challenge",
+      "keywords": [
+        "性能优化",
+        "LCP",
+        "Lighthouse",
+        "首屏",
+        "包体积",
+        "懒加载",
+        "关键CSS"
+      ],
+      "text": "题目：如何优化前端页面加载速度？\n关键词：性能优化、LCP、Lighthouse、首屏、包体积、懒加载、关键CSS\n参考答案：我一定先测量。用 Lighthouse 跑一遍，Performance 面板录一次，看 LCP 卡在哪个阶段：是 TTFB 慢、还是首屏图太大、还是主线程被长任务占着。我们项目当时 LCP 是 4.1 秒，定位到两个原因：首屏 banner 是一张 1.8MB 的 PNG，主包 1.2MB 里有一半是没拆开的第三方库。改了三件事：图片转 WebP 加响应式尺寸加懒加载，传输量降了大概 60%；路由改成懒加载、第三方库按需引入，首包降到 380KB；关键 CSS 内联，避免首屏等样式。做完 LCP 到 1.9 秒。指标我一般看 LCP、FCP、CLS 和 TBT，CLS 容易被忽略，图片不写宽高就会抖。\n追问：1. 首屏图片该不该懒加载？什么情况下不能懒加载？；2. CLS 是什么？哪些写法会让它变差？；3. 你说加 CDN，但如果瓶颈在 JS 执行，加 CDN 有用吗？"
+    },
+    {
+      "id": "web_kb_016",
+      "question_id": "web_016",
+      "type": "scenario",
+      "topic": "兼容性",
+      "difficulty": "intermediate",
+      "keywords": [
+        "兼容性",
+        "特性检测",
+        "polyfill",
+        "browserslist",
+        "移动端适配",
+        "降级"
+      ],
+      "text": "题目：某个浏览器上样式错乱或功能失效，你会怎么排查？\n关键词：兼容性、特性检测、polyfill、browserslist、移动端适配、降级\n参考答案：我先问清环境：什么机型、什么系统版本、是浏览器还是微信内嵌的 WebView，因为很多问题只在特定内核出现。拿到 UA 之后先判断方向：是样式错乱还是功能报错。样式问题我会打开远程调试，对比 computed style 和预期，看是属性没生效还是被覆盖；功能问题看 Console 报错，通常是用了该内核不支持的语法或 API。查到具体特性再去 Can I Use 确认，能降级就降级，不能降级就按需 polyfill，而不是全量引入。预防上我用 browserslist 对齐目标浏览器，配合 Autoprefixer 和 Babel，另外移动端有几个固定坑要心里有数：iOS 的 100vh 会被地址栏影响、1px 边框要 transform 缩放、键盘弹起会让 fixed 元素错位。\n追问：1. iOS 100vh 的问题怎么解？dvh 有什么兼容风险？；2. 你怎么判断是 CSS 特性不支持，还是选择器优先级被覆盖了？；3. 加前缀解决的是什么层面的问题？JS API 缺失它管得了吗？"
+    },
+    {
+      "id": "web_kb_017",
+      "question_id": "web_017",
+      "type": "scenario",
+      "topic": "协作开发",
+      "difficulty": "intermediate",
+      "keywords": [
+        "接口契约",
+        "Mock",
+        "adaptor",
+        "联调",
+        "类型定义",
+        "版本管理"
+      ],
+      "text": "题目：后端接口还没好，前端怎么开工？接口字段后来改了怎么办？\n关键词：接口契约、Mock、adaptor、联调、类型定义、版本管理\n参考答案：我会先把契约定下来，用 Apifox 或者 OpenAPI 把 URL、方法、字段、错误码写清楚，双方确认之后再并行开发，这样不用互相等。前端这边用 MSW 拦请求返回 mock 数据，页面能完整跑起来，甚至能造边界数据，比如空列表、超长文本、接口 500。结构上我会收敛一个 api 层：组件只调 api 层的方法，api 层里再有一层 adaptor 把后端字段映射成前端模型，所以后端把 user_name 改成 userName，我只需要改 adaptor 那一行，组件完全不动。类型用 TS 定义在 api 层，字段对不上编译期就报错。联调的时候用 devServer 代理，环境切换靠环境变量，避免手动改 host。\n追问：1. adaptor 层要处理哪些情况？后端返回 null 和字段缺失你怎么区分？；2. Mock 数据和真实接口切换怎么做到零改动？；3. 如果后端要两周，这两周你打算怎么安排？"
+    },
+    {
+      "id": "web_kb_018",
+      "question_id": "web_018",
+      "type": "behavior",
+      "topic": "团队协作",
+      "difficulty": "basic",
+      "keywords": [
+        "沟通",
+        "分歧处理",
+        "还原度",
+        "协作",
+        "复盘"
+      ],
+      "text": "题目：讲一次你和团队（后端或设计）意见不一致的经历，你是怎么处理的？\n关键词：沟通、分歧处理、还原度、协作、复盘\n参考答案：做活动页时，设计要求整个首屏用一张超大背景图加毛玻璃，说视觉冲击强。我担心移动端首屏加载，那个图导出就 3MB。我没直接说「做不了」，而是先按设计稿做了一版，同时在 Performance 面板录了数据，拿到 LCP 5.2 秒、首屏白屏接近 3 秒。然后我做了第二个版本：图片压缩加 WebP、毛玻璃用 CSS backdrop-filter 加一层降级底色，LCP 到 2 秒左右，视觉上我截了对比图给设计看。设计看了数据之后同意了第二版，还主动把图重导了一遍。事后我反思，我一开始只说「太大」，没给数字，等于让对方猜；后来我们的约定是涉及性能的争议一律先出数据再讨论。\n追问：1. 如果最后还是按设计的方案做，你会怎么保证线上不出问题？；2. 有没有哪次是你判断错了？后来怎么补的？；3. 具体是哪一次？对方是什么角色？分歧的技术点到底是什么？"
+    },
+    {
+      "id": "web_kb_019",
+      "question_id": "web_019",
+      "type": "behavior",
+      "topic": "自主学习",
+      "difficulty": "basic",
+      "keywords": [
+        "学习方法",
+        "技术选型判断",
+        "可验证成果",
+        "学以致用"
+      ],
+      "text": "题目：前端更新很快，你怎么保持学习？最近在学什么？\n关键词：学习方法、技术选型判断、可验证成果、学以致用\n参考答案：最近在学 Vite 的插件机制和 Web 性能指标。起因是我们项目冷启动要 20 多秒，改一行等半天，我想搞清楚能不能自己写个小插件解决。路径是先读 Vite 官方文档的 Plugin API 那一节，再照着写了个 demo，在 build 阶段自动给图片生成 WebP，然后去看它内部是怎么用 Rollup 钩子的。踩的坑我记在仓库的笔记里，比如 transform 钩子的执行顺序、dev 和 build 两个阶段的行为不一致。成果是那个插件现在真在项目里跑，构建时间没变但产物小了 20%。判断值不值得学，我一般看三件事：是不是进了标准或提案、生态里有没有人真的在用、我们团队短期内用不用得上；不符合的我就不追，比如去年很火的某个状态库我就没学，因为我们的场景用 Pinia 够了。\n追问：1. 官方文档里哪一节最难懂？你怎么啃下来的？；2. 你说用到项目里了，具体哪个页面？带来了什么变化？；3. 看完视频你自己写了什么？跑通了吗？卡在哪？"
+    },
+    {
+      "id": "web_kb_020",
+      "question_id": "web_020",
+      "type": "behavior",
+      "topic": "职业规划",
+      "difficulty": "basic",
+      "keywords": [
+        "求职动机",
+        "职业规划",
+        "自我认知",
+        "技术视野",
+        "AI"
+      ],
+      "text": "题目：你为什么选择 Web 前端？未来的规划是什么？\n关键词：求职动机、职业规划、自我认知、技术视野、AI\n参考答案：选前端是因为我做二手交易平台时，第一次感受到「用户立刻能看到我改的东西」，而且越往后发现前端不只是画页面：首屏从 4 秒优化到 1.9 秒那次，用户留存确实涨了，这种能直接影响体验的感觉很吸引我。我也知道前端不只是切图，还要处理工程化、性能、跨端兼容和协作。规划上分三段：一到两年把基础打牢，JS 运行时、浏览器渲染、Vue 或 React 的更新机制讲得清也用得对，同时把工程化和 TS 补齐；两到三年往性能和工程化深入，能自己写构建插件、能做性能体系；再往后想往全栈或体验工程方向走。近期具体目标是系统学一遍浏览器渲染与性能指标，因为我现在能优化但讲不清底层原因。至于 AI 生成 UI，我觉得它替代的是重复还原，需求拆解和体验决策还是得人来做。\n追问：1. 你说喜欢即时反馈，但前端大量时间在改样式和调兼容，你能接受吗？；2. 你说两年打牢基础，怎么衡量『打牢了』？；3. 除了就业好，有没有哪件具体的事让你确认自己适合前端？"
+    }
+  ]
+}

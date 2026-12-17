@@ -1,0 +1,68 @@
+=== 12/17 语音输入与文字兜底实测日志（基线 main @ 91bbf9d） ===
+测试时间：2026-12-17 14:26–14:51 (UTC+8)
+环境：macOS arm64，前端 http://127.0.0.1:5173 (VITE_APP_MODE=api)，后端 http://127.0.0.1:8000 (uvicorn)
+浏览器：Google Chrome（macOS 真机桌面端）
+
+--- 一、后端 Uvicorn 实时请求日志片段（全部 200 OK，未复现 502） ---
+INFO:     Started server process [13469]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+
+# [A] 权限拒绝（QA 模拟开关）+ Java 后端 3 轮文字兜底
+INFO:     127.0.0.1:53227 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /api/interviews HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /api/interviews/40f50640-84bf-427a-8e1a-87b47822e083/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /api/interviews/40f50640-84bf-427a-8e1a-87b47822e083/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /api/interviews/40f50640-84bf-427a-8e1a-87b47822e083/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /api/interviews/40f50640-84bf-427a-8e1a-87b47822e083/report HTTP/1.1" 200 OK
+
+# [B] 识别失败（真实 Chrome 外网断开 network）+ Web 前端 3 轮文字兜底
+INFO:     127.0.0.1:54175 - "POST /api/interviews HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54175 - "POST /api/interviews/324060f5-e0db-4fda-b851-1b5382650c70/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54175 - "POST /api/interviews/324060f5-e0db-4fda-b851-1b5382650c70/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54175 - "POST /api/interviews/324060f5-e0db-4fda-b851-1b5382650c70/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54175 - "POST /api/interviews/324060f5-e0db-4fda-b851-1b5382650c70/report HTTP/1.1" 200 OK
+
+# [C] 真机 Chrome 全程 3 轮语音作答主流程（Java 后端 / 基础 / 3 题，2026-12-17 14:51）
+INFO:     127.0.0.1:56700 - "OPTIONS /api/interviews HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56700 - "POST /api/interviews HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56978 - "OPTIONS /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56978 - "POST /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56979 - "POST /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57010 - "POST /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57010 - "OPTIONS /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/report HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57010 - "POST /api/interviews/71f0da3c-1901-4b02-b695-3fed76e1b751/report HTTP/1.1" 200 OK
+
+--- 二、分项实测结论摘要 ---
+[1] 全程 3 轮语音主流程（session_id=71f0da3c-1901-4b02-b695-3fed76e1b751，真机桌面 Chrome）
+- 配置：Java 后端开发 / 基础难度 / 3 题，用时 04:14，完成时间 2026-12-17 14:51
+- 流程：全程语音回答 3 轮，第 3 轮触发 should_finish=true 并自动生成五维报告
+- 报告结果：五维 55 / 45 / 60 / 55 / 50，前端本地综合分 53，无「示例报告」，未复现 502
+- 交互说明：报告正文准确体现口述及编辑后的具体参数（-Xms256m -Xmx256m、G1、-Xlog:gc*、JMeter）；注：首轮转写过程未单独截中间态图，仅保留终态报告截图与后端全套 200 日志
+
+[2] 权限拒绝（QA 模拟开关）+ Java 后端 3 轮文字兜底（session_id=40f50640-84bf-427a-8e1a-87b47822e083）
+- 触发方式：说明 > 配置与自检 > 勾选「模拟麦克风授权被拒」
+- 报错横幅：未获得麦克风权限。请在浏览器地址栏允许麦克风访问，或直接继续打字。
+- 草稿保留：通过（原草稿「我会先看慢查询日志和执行计划 EXPLAIN，」完好保留）
+- 兜底接口耗时：创建 0.01s；第 1 轮 2.05s；第 2 轮 1.02s；第 3 轮 0.01s（should_finish=true）；报告 3.26s
+- 报告结果：五维 55 / 45 / 50 / 60 / 55，综合分 53，无「示例报告」，未复现 502
+
+[3] 权限拒绝（真实 Chrome 站点拒绝权限 not-allowed）
+- 触发方式：关闭 QA 模拟开关，Chrome 站点权限设为 microphone=denied
+- 报错横幅：未获得麦克风权限。请在浏览器地址栏允许麦克风访问，或直接继续打字。
+- 草稿保留：通过（原草稿「原草稿保留验证：先检查索引与事务边界，」完好保留）
+
+[4] 识别失败（真实 Chrome 外网断开 network 分支）+ Web 前端 3 轮文字兜底（session_id=324060f5-e0db-4fda-b851-1b5382650c70）
+- 触发方式：仅切断 Chrome 外网访问（保留 127.0.0.1/localhost 本地联调），点击语音输入真实触发 SpeechRecognition onerror(network)
+- 报错横幅：语音识别服务当前无法连接，已有草稿已保留，请重试或改用打字。
+- 草稿保留：通过（原草稿「我会先打开 Chrome DevTools 的 Network 和 Performance 面板，」完好保留）
+- 兜底接口耗时：创建 0.02s；第 1 轮 1.08s；第 2 轮 1.53s；第 3 轮 0.01s（should_finish=true）；报告 4.14s
+- 报告结果：五维 35 / 30 / 45 / 40 / 50，综合分 40，无「示例报告」，未复现 502
+
+[5] 交互约束验证（真实 Chrome 麦克风进入监听态）
+- 开麦后按钮切换为「停止 · 00:02」，已有草稿保留；点击「停止」后自动停止录音、未自动发送（candidate 消息数=0）、焦点回到 #answer-composer 且可继续手动编辑。
+
+[6] 待周宇涛 Windows 端补齐（本机环境/硬件受限）
+- 浏览器不支持（unsupported）：本机 macOS 终端进程受 ~/Library/Application Support 写保护无法拉起 Firefox，待 Windows 端用不支持 Web Speech API 的浏览器补测。
+- 无麦克风（audio-capture）：MacBook 内置麦克风无法物理拔除，待 Windows 端禁用麦克风输入设备补测。

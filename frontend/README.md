@@ -36,7 +36,16 @@ npm run dev      # 启动本地开发服务
 npm run build    # TypeScript 类型检查 + 生产构建
 npm run preview  # 预览生产构建产物
 npm test         # 运行 Vitest 交互与业务流测试
+npm run lint     # 仅做 TypeScript 类型检查
+npm run e2e      # 端到端冒烟与截图（需先 build，并指定浏览器与截图目录）
 ```
+
+`npm run e2e` 说明：
+
+- 脚本直接读取 `dist/` 静态产物，**必须先执行 `npm run build`**；
+- 浏览器通过 `CHROME_PATH` 指定本机 Chromium 内核浏览器，例如 Windows 下用 Edge：`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`；
+- 截图默认写入 `frontend/screenshots/`，为避免覆盖已入库截图，建议用 `SCREENSHOT_DIR` 指向临时目录，例如 `$env:SCREENSHOT_DIR='C:\Users\<用户名>\AppData\Local\Temp\shots'`；
+- 该脚本运行在演示模式（无后端），只证明排版、交互与降级文案，**不作为 API 链路验收**。
 
 ## 运行模式与后端联调
 
@@ -60,4 +69,12 @@ npm test         # 运行 Vitest 交互与业务流测试
 
 - 基于浏览器原生 Web Speech API（`SpeechRecognition` / `webkitSpeechRecognition`，`lang = "zh-CN"`），推荐在 Chrome / Edge 桌面端及移动端测试。
 - 首次点击「语音输入」前提供清晰知情说明；录音期间保留原有草稿并实时写入转写结果；点击停止后光标回到输入框，**停止录音不等于提交**，方便修改 `Spring`、`MySQL`、`EXPLAIN` 等技术名词后再手动发送。
-- 当浏览器不支持、权限被拒绝或未听清时，自动保留已有草稿并可无缝切回键盘打字。
+- 当浏览器不支持、未获得麦克风权限、无可用麦克风或识别中断时，自动保留已有草稿并可无缝切回键盘打字。
+
+## 面试记录与报告导出
+
+- 面试结束后，评估报告与完整问答自动保存在本机浏览器（`localStorage`，键 `mianshiban_records_v1`），刷新或重开页面后仍可在「面试记录」查看。
+- 桌面端为双栏档案视图：左侧按时间列出场次，右侧详情可在「评估报告 / 问答回顾」间切换；移动端为列表 → 吸顶返回详情。
+- 报告页与历史详情页均提供「保存报告」，下载 Markdown 文件，内容含综合评分、五维评分、亮点/不足/建议与完整问答。
+- 浏览器存储不可用（隐私模式、空间不足）时静默降级，不影响面试主流程。
+- 记录仅保存在本机浏览器，更换设备或清理浏览器数据会丢失。

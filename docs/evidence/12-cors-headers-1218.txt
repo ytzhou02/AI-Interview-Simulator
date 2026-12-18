@@ -1,0 +1,29 @@
+12/18 报告展示验收 · CORS 与接口响应核对
+Origin 固定为 http://127.0.0.1:5173
+
+GET /api/health -> 200
+  响应体: {"code":0,"msg":"ok","data":{"status":"ok"}}
+  access-control-allow-origin: http://127.0.0.1:5173
+
+OPTIONS /api/interviews/a841ad68-1291-4bd5-815a-0d13a9e7c8e5/messages -> 200
+  access-control-allow-origin: http://127.0.0.1:5173
+  access-control-allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY
+  access-control-allow-headers: content-type
+
+OPTIONS /api/interviews/a841ad68-1291-4bd5-815a-0d13a9e7c8e5/report -> 200
+  access-control-allow-origin: http://127.0.0.1:5173
+  access-control-allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY
+  access-control-allow-headers: content-type
+
+报告请求 POST /api/interviews/a841ad68-1291-4bd5-815a-0d13a9e7c8e5/report（携带 Origin）-> 200
+  access-control-allow-origin: http://127.0.0.1:5173
+  说明：首次调用未带 Origin 头，故无回显；本行为补采结果
+
+三轮 messages 结果：
+  第 1 轮 -> 200, turn_count=1, should_finish=False
+  第 2 轮 -> 200, turn_count=2, should_finish=False
+  第 3 轮 -> 200, turn_count=3, should_finish=True
+
+报告 data 顶层字段：['highlights', 'scores', 'suggestions', 'weaknesses']
+是否包含 overallScore：否
+session_id：a841ad68-1291-4bd5-815a-0d13a9e7c8e5

@@ -306,7 +306,17 @@ async function main() {
     const quoteText = await page.locator('.quoted-excerpt').textContent();
     assert(quoteText?.includes('联合索引'), '追问未引用学生真实原话片段');
     const progressText = await page.locator('.progress-row').textContent();
-    assert(progressText?.includes('第 1 / 4 题'), '追问不应增加主问题序号');
+    assert(
+      progressText?.includes('第 2 / 4 轮'),
+      `追问后进度应按作答轮次递增为第 2 / 4 轮，实际为: ${progressText}`,
+    );
+    const currentMetaText = await page
+      .locator('.msg-interviewer-current .msg-meta-row')
+      .textContent();
+    assert(
+      currentMetaText?.includes('第 1 题') && currentMetaText?.includes('追问'),
+      `追问所属主问题序号应保持第 1 题，实际为: ${currentMetaText}`,
+    );
     await checkNoHorizontalOverflow(page, 'desktop-followup-long-content');
 
     // 等待追问打字机敲完后再截取清晰完整画面
@@ -366,10 +376,17 @@ async function main() {
     );
     await page.getByRole('button', { name: '重新发送' }).click();
     await page.waitForFunction(
-      () => document.querySelector('.progress-row')?.textContent?.includes('第 2 / 4 题'),
+      () => document.querySelector('.progress-row')?.textContent?.includes('第 3 / 4 轮'),
       { timeout: 5000 },
     );
-    logPass('网络超时完整保留原回答，点击「重新发送」后正常推进至第 2 题');
+    const secondMetaText = await page
+      .locator('.msg-interviewer-current .msg-meta-row')
+      .textContent();
+    assert(
+      secondMetaText?.includes('第 2 题') && !secondMetaText?.includes('追问'),
+      `重试成功后应推进至第 2 道主问题，实际为: ${secondMetaText}`,
+    );
+    logPass('网络超时完整保留原回答，点击「重新发送」后正常推进至第 3 轮（第 2 题）');
 
     // 1.8 提前结束二次确认 + 报告失败恢复态 + 报告页
     await textarea.fill('这是一条尚未点击发送的草稿');
@@ -553,6 +570,13 @@ async function main() {
     );
     await mPage.locator('.send-btn').click();
     await mPage.waitForSelector('.followup-badge', { timeout: 5000 });
+    const mobileProgressText = await mPage
+      .locator('.mobile-session-progress')
+      .textContent();
+    assert(
+      mobileProgressText?.includes('第 2 / 4 轮'),
+      `手机端追问后进度应为第 2 / 4 轮，实际为: ${mobileProgressText}`,
+    );
     await checkNoHorizontalOverflow(mPage, 'mobile-followup-390');
     await mPage.waitForFunction(
       () => document.querySelectorAll('.msg-current-question .typewriter-untyped').length === 0,

@@ -195,6 +195,8 @@
 /* 对话舞台：滚动区铺满全高，底部输入区悬浮叠加于渐隐羽化层上 */
 .chat-stage {
   --composer-clearance: 196px;
+  --chat-padding-top: 28px;
+  --anchor-bar-height: 44px;
   --chat-gutter-x: clamp(24px, 4vw, 48px);
   --scrollbar-width: 14px;
   position: relative;
@@ -210,8 +212,12 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding: 28px calc(var(--chat-gutter-x) + var(--scrollbar-width))
+  padding: var(--chat-padding-top) calc(var(--chat-gutter-x) + var(--scrollbar-width))
     var(--composer-clearance) var(--chat-gutter-x);
+}
+
+.chat-scroll.has-anchor-clearance {
+  padding-top: calc(var(--chat-padding-top) + var(--anchor-bar-height));
 }
 
 .chat-scroll::-webkit-scrollbar {
@@ -231,7 +237,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  scroll-margin-top: 56px;
+  scroll-margin-top: calc(var(--anchor-bar-height, 44px) + 20px);
 }
 
 .msg-meta-row {
@@ -274,7 +280,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  scroll-margin-top: 56px;
+  scroll-margin-top: calc(var(--anchor-bar-height, 44px) + 20px);
 }
 
 .quoted-excerpt {
@@ -675,12 +681,9 @@
   }
 
   .chat-stage {
+    --chat-padding-top: 20px;
     --chat-gutter-x: 16px;
     --scrollbar-width: 0px;
-  }
-
-  .chat-scroll {
-    padding: 20px var(--chat-gutter-x) var(--composer-clearance);
   }
 
   .composer-overlay {

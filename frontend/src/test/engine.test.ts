@@ -253,7 +253,8 @@ describe('演示引擎与接口契约单元测试', () => {
     );
     expect(turn1.shouldFinish).toBe(false);
     expect(turn1.turnCount).toBe(1);
-    expect(turn1.mainQuestionIndex).toBe(2);
+    expect(turn1.isFollowUp).toBe(true);
+    expect(turn1.mainQuestionIndex).toBe(1);
     expect(turn1.totalQuestions).toBe(3);
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
@@ -272,6 +273,8 @@ describe('演示引擎与接口契约单元测试', () => {
     );
     expect(turnFinal.shouldFinish).toBe(true);
     expect(turnFinal.turnCount).toBe(3);
+    expect(turnFinal.isFollowUp).toBe(false);
+    expect(turnFinal.mainQuestionIndex).toBe(1);
 
     const report = await finishInterview(
       {
@@ -301,6 +304,114 @@ describe('演示引擎与接口契约单元测试', () => {
     expect(report.weaknesses).toHaveLength(2);
     expect(report.suggestions).toHaveLength(2);
     expect(report.isDemoReport).toBe(false);
+  });
+
+  it('API 模式单题深挖映射：追问轮次 isFollowUp 为 true 且 mainQuestionIndex 固定为 1，结束或无有效轮次为 false', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          msg: 'ok',
+          data: {
+            reply: '能具体说说你为什么选择联合索引而不是单列索引吗？',
+            turn_count: 1,
+            should_finish: false,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          msg: 'ok',
+          data: {
+            reply: '如果查询条件包含范围查询，索引列顺序该如何权衡？',
+            turn_count: 2,
+            should_finish: false,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          msg: 'ok',
+          data: {
+            reply: '本次面试已完成，正在生成评估报告。',
+            turn_count: 3,
+            should_finish: true,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          msg: 'ok',
+          data: {
+            reply: '请先说明你的排查思路。',
+            turn_count: 0,
+            should_finish: false,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          msg: 'ok',
+          data: {
+            reply: '请补充你的验证指标。',
+            should_finish: false,
+          },
+        }),
+      });
+
+    vi.stubGlobal('fetch', fetchMock);
+    const apiOptions = {
+      mode: 'api' as const,
+      baseUrl: 'http://127.0.0.1:8000',
+    };
+
+    const followUp1 = await submitAnswer(
+      { sessionId: 'sid-fu', answer: '先加联合索引', totalQuestions: 3 },
+      apiOptions,
+    );
+    expect(followUp1.isFollowUp).toBe(true);
+    expect(followUp1.mainQuestionIndex).toBe(1);
+    expect(followUp1.questionId).toBe('q-2');
+
+    const followUp2 = await submitAnswer(
+      { sessionId: 'sid-fu', answer: '遵循最左前缀原则', totalQuestions: 3 },
+      apiOptions,
+    );
+    expect(followUp2.isFollowUp).toBe(true);
+    expect(followUp2.mainQuestionIndex).toBe(1);
+    expect(followUp2.questionId).toBe('q-3');
+
+    const finished = await submitAnswer(
+      { sessionId: 'sid-fu', answer: '范围列放等值列后面', totalQuestions: 3 },
+      apiOptions,
+    );
+    expect(finished.shouldFinish).toBe(true);
+    expect(finished.isFollowUp).toBe(false);
+    expect(finished.mainQuestionIndex).toBe(1);
+
+    const turnZero = await submitAnswer(
+      { sessionId: 'sid-fu', answer: '边界测试 turn_count=0', totalQuestions: 3 },
+      apiOptions,
+    );
+    expect(turnZero.isFollowUp).toBe(false);
+    expect(turnZero.mainQuestionIndex).toBe(1);
+
+    const missingTurn = await submitAnswer(
+      { sessionId: 'sid-fu', answer: '边界测试缺少 turn_count', totalQuestions: 3 },
+      apiOptions,
+    );
+    expect(missingTurn.isFollowUp).toBe(false);
+    expect(missingTurn.mainQuestionIndex).toBe(1);
   });
 
   it('业务码 code !== 0 与缺失五维评分均应明确报错', async () => {

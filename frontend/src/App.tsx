@@ -180,7 +180,6 @@ export function App() {
           <InterviewScreen
             config={config}
             messages={session.messages}
-            currentMainIndex={session.currentMainIndex}
             totalQuestions={session.totalQuestions}
             isAwaitingReply={session.isAwaitingReply}
             sendError={session.sendError}

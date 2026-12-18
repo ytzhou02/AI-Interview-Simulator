@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,6 +26,9 @@ import { MessageItem } from './MessageItem';
 import { Modal } from './Modal';
 import { OverlayScrollbar } from './OverlayScrollbar';
 import { TypewriterText } from './TypewriterText';
+
+const NEAR_BOTTOM_THRESHOLD = 88;
+const ANCHOR_BAR_HEIGHT = 44;
 
 interface CurrentQuestionProps {
   message: InterviewMessage;
@@ -85,7 +89,6 @@ function CurrentQuestion({
 interface InterviewScreenProps {
   config: InterviewConfig;
   messages: InterviewMessage[];
-  currentMainIndex: number;
   totalQuestions: number;
   isAwaitingReply: boolean;
   sendError: string | null;
@@ -102,7 +105,6 @@ interface InterviewScreenProps {
 export function InterviewScreen({
   config,
   messages,
-  currentMainIndex,
   totalQuestions,
   isAwaitingReply,
   sendError,
@@ -118,6 +120,7 @@ export function InterviewScreen({
   const [draft, setDraft] = useState('');
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [showAnchorBar, setShowAnchorBar] = useState(false);
+  const [hasAnchorClearance, setHasAnchorClearance] = useState(false);
   const [composerClearance, setComposerClearance] = useState(196);
 
   const isComposingRef = useRef(false);
@@ -193,6 +196,45 @@ export function InterviewScreen({
     observer.observe(overlay);
     return () => observer.disconnect();
   }, []);
+
+  // 当对话内容足以触发顶部「当前问题/追问」悬浮条时，提前预留顶部留白，
+  // 避免滚回首题或点击目录跳转第 1 题时被悬浮条遮挡，且滚动过阈值时不产生画面跳动
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    const stream = chatStreamRef.current;
+    if (!el || !stream) return;
+
+    const syncAnchorClearance = () => {
+      const appliedExtra = el.classList.contains('has-anchor-clearance')
+        ? ANCHOR_BAR_HEIGHT
+        : 0;
+      const baseMaxScroll = el.scrollHeight - appliedExtra - el.clientHeight;
+      const next = messages.length >= 3 && baseMaxScroll >= NEAR_BOTTOM_THRESHOLD;
+      setHasAnchorClearance((prev) => (prev === next ? prev : next));
+      if (!next) {
+        setShowAnchorBar((prev) => (prev ? false : prev));
+        if (baseMaxScroll < NEAR_BOTTOM_THRESHOLD) {
+          isNearBottomRef.current = true;
+          setIsNearBottom((prev) => (prev ? prev : true));
+        }
+      }
+    };
+
+    syncAnchorClearance();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncAnchorClearance);
+    observer.observe(el);
+    observer.observe(stream);
+    return () => observer.disconnect();
+  }, [messages.length, isAwaitingReply, composerClearance]);
+
+  // 预留顶部留白生效时，若当前位于底部则同步贴底，避免对话末行出现视觉抖动
+  useLayoutEffect(() => {
+    if (hasAnchorClearance && isNearBottomRef.current && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop =
+        scrollContainerRef.current.scrollHeight;
+    }
+  }, [hasAnchorClearance]);
 
   // 首次进入且首题出现后，将焦点移至输入框
   useEffect(() => {
@@ -302,7 +344,7 @@ export function InterviewScreen({
       }
     }
 
-    const nearBottom = distanceFromBottom < 88;
+    const nearBottom = distanceFromBottom < NEAR_BOTTOM_THRESHOLD;
     isNearBottomRef.current = nearBottom;
     setIsNearBottom((prev) => (prev === nearBottom ? prev : nearBottom));
     const nextAnchor = !nearBottom && messages.length >= 3;
@@ -352,9 +394,15 @@ export function InterviewScreen({
     handleSubmit();
   };
 
+  const totalRounds = Math.max(1, totalQuestions);
+  const currentRound = useMemo(() => {
+    const candidateCount = messages.filter((m) => m.sender === 'candidate').length;
+    return Math.min(totalRounds, candidateCount + 1);
+  }, [messages, totalRounds]);
+
   const progressPercent = Math.min(
     100,
-    Math.round((currentMainIndex / Math.max(1, totalQuestions)) * 100),
+    Math.round((currentRound / totalRounds) * 100),
   );
 
   const hasUnsentDraft = draft.trim().length > 0;
@@ -373,7 +421,7 @@ export function InterviewScreen({
                 <div className="progress-row tabular-nums">
                   <span>当前进度</span>
                   <strong>
-                    第 {currentMainIndex} / {totalQuestions} 题
+                    第 {currentRound} / {totalRounds} 轮
                   </strong>
                 </div>
                 <div className="progress-track" aria-hidden="true">
@@ -432,7 +480,7 @@ export function InterviewScreen({
               {rolePreset.shortName} · {diffLabel}难度
             </span>
             <strong className="mobile-session-progress tabular-nums">
-              第 {currentMainIndex} / {totalQuestions} 题
+              第 {currentRound} / {totalRounds} 轮
             </strong>
           </div>
 
@@ -459,7 +507,7 @@ export function InterviewScreen({
 
             <div
               ref={scrollContainerRef}
-              className="chat-scroll"
+              className={`chat-scroll${hasAnchorClearance ? ' has-anchor-clearance' : ''}`}
               onScroll={handleScroll}
               onWheel={cancelAutoScrollFlag}
               onTouchStart={cancelAutoScrollFlag}
@@ -711,7 +759,7 @@ export function InterviewScreen({
             <OverlayScrollbar
               targetRef={scrollContainerRef}
               contentRef={chatStreamRef}
-              syncKey={`${messages.length}:${isAwaitingReply}:${composerClearance}`}
+              syncKey={`${messages.length}:${isAwaitingReply}:${composerClearance}:${hasAnchorClearance}`}
             />
           </div>
         </section>

@@ -288,16 +288,12 @@ export async function submitAnswer(
   }
 
   const totalQuestions = params.totalQuestions ?? DEFAULT_QUESTION_COUNT;
-  const mainQuestionIndex =
-    turnCount !== undefined
-      ? Math.min(totalQuestions, Math.max(1, turnCount + 1))
-      : 1;
 
   return {
     questionId: turnCount !== undefined ? `q-${turnCount + 1}` : undefined,
     reply: reply || undefined,
-    isFollowUp: false,
-    mainQuestionIndex,
+    isFollowUp: !shouldFinish && turnCount !== undefined && turnCount >= 1,
+    mainQuestionIndex: 1,
     totalQuestions,
     turnCount,
     shouldFinish,

@@ -107,10 +107,12 @@ export type VoiceState =
   | 'consent'
   | 'requesting'
   | 'listening'
+  | 'stopping'
   | 'error';
 
 export type VoiceErrorKind =
   | 'permission_denied'
+  | 'audio_capture'
   | 'no_speech'
   | 'unsupported'
   | 'network'

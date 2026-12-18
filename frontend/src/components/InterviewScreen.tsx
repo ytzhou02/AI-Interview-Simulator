@@ -323,8 +323,12 @@ export function InterviewScreen({
     const trimmed = draftRef.current.trim();
     if (!trimmed || isAwaitingReply) return;
 
-    if (voice.state === 'listening' || voice.state === 'requesting') {
-      voice.stopListening();
+    if (
+      voice.state === 'listening' ||
+      voice.state === 'stopping' ||
+      voice.state === 'requesting'
+    ) {
+      voice.cancelVoice();
     }
 
     if (activeQuestionId) {
@@ -636,7 +640,9 @@ export function InterviewScreen({
                   placeholder={
                     voice.state === 'listening'
                       ? '请开始说话，识别出的文字会显示在这里…'
-                      : '写下你的思路，或点击左下角语音输入…'
+                      : voice.state === 'stopping'
+                        ? '正在收尾最后半句，稍候即可编辑…'
+                        : '写下你的思路，或点击左下角语音输入…'
                   }
                   disabled={isAwaitingReply}
                 />
@@ -661,6 +667,16 @@ export function InterviewScreen({
                       <span className="tabular-nums">
                         停止 · {formatDuration(voice.elapsedSeconds)}
                       </span>
+                    </button>
+                  ) : voice.state === 'stopping' ? (
+                    <button
+                      type="button"
+                      className="voice-btn is-active"
+                      disabled
+                      aria-label="正在收尾语音输入"
+                    >
+                      <StopSquareIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+                      <span>收尾中…</span>
                     </button>
                   ) : (
                     <button
@@ -723,7 +739,11 @@ export function InterviewScreen({
               className="btn-danger"
               onClick={() => {
                 onCloseFinishModal();
-                if (voice.state === 'listening' || voice.state === 'requesting') {
+                if (
+                  voice.state === 'listening' ||
+                  voice.state === 'stopping' ||
+                  voice.state === 'requesting'
+                ) {
                   voice.cancelVoice();
                 }
                 onConfirmFinish();

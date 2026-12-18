@@ -100,9 +100,17 @@ async function main() {
     });
     const page = await desktopCtx.newPage();
 
-    // 拦截外链字体超时避免阻塞离线截图（本地 Songti SC / PingFang SC 优雅回退）
-    await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
-    await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
+    // 监控并断言页面不向 Google Fonts 发起任何外链字体请求（已切纯系统字体栈）
+    const externalFontRequests = [];
+    page.on('request', (req) => {
+      const reqUrl = req.url();
+      if (
+        reqUrl.includes('fonts.googleapis.com') ||
+        reqUrl.includes('fonts.gstatic.com')
+      ) {
+        externalFontRequests.push(reqUrl);
+      }
+    });
 
     const consoleErrors = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
@@ -477,6 +485,11 @@ async function main() {
     );
     logPass('桌面端历史记录双栏档案视图（仅显示时间、无步进器、顶栏切问答、左栏无缝切场）验证通过');
 
+    assert(
+      externalFontRequests.length === 0,
+      `桌面端不应存在 Google Fonts 外链请求: ${externalFontRequests.join(', ')}`,
+    );
+    logPass('桌面端零 Google Fonts 外链请求校验通过');
     assert(consoleErrors.length === 0, `页面存在未捕获异常: ${consoleErrors.join('; ')}`);
     await desktopCtx.close();
 
@@ -490,8 +503,16 @@ async function main() {
       hasTouch: true,
     });
     const mPage = await mobileCtx.newPage();
-    await mPage.route('https://fonts.googleapis.com/**', (route) => route.abort());
-    await mPage.route('https://fonts.gstatic.com/**', (route) => route.abort());
+    const mobileExternalFontRequests = [];
+    mPage.on('request', (req) => {
+      const reqUrl = req.url();
+      if (
+        reqUrl.includes('fonts.googleapis.com') ||
+        reqUrl.includes('fonts.gstatic.com')
+      ) {
+        mobileExternalFontRequests.push(reqUrl);
+      }
+    });
 
     await mPage.goto(url, { waitUntil: 'domcontentloaded' });
     await mPage.waitForSelector('h1.prep-title');
@@ -575,6 +596,11 @@ async function main() {
     await mPage.waitForSelector('.history-list .history-row');
     logPass('手机端 390px 与 320px 历史回看（列表 → 吸顶返回详情）验证通过并截图');
 
+    assert(
+      mobileExternalFontRequests.length === 0,
+      `手机端不应存在 Google Fonts 外链请求: ${mobileExternalFontRequests.join(', ')}`,
+    );
+    logPass('手机端零 Google Fonts 外链请求校验通过');
     await mobileCtx.close();
 
     console.log('\n所有真实浏览器验收全部通过：', results.length, '项');

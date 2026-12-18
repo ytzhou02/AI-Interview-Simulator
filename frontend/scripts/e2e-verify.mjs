@@ -19,6 +19,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.json': 'application/json',
+  '.woff2': 'font/woff2',
 };
 
 function startStaticServer() {
@@ -489,7 +490,14 @@ async function main() {
       externalFontRequests.length === 0,
       `桌面端不应存在 Google Fonts 外链请求: ${externalFontRequests.join(', ')}`,
     );
-    logPass('桌面端零 Google Fonts 外链请求校验通过');
+    const localSerifLoaded = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].some(
+        (f) => f.family.replace(/['"]/g, '') === 'Noto Serif SC' && f.status === 'loaded',
+      );
+    });
+    assert(localSerifLoaded, '桌面端本地离线 Noto Serif SC 子集字体应成功加载');
+    logPass('桌面端零 Google Fonts 外链请求且本地 Noto Serif SC 子集加载校验通过');
     assert(consoleErrors.length === 0, `页面存在未捕获异常: ${consoleErrors.join('; ')}`);
     await desktopCtx.close();
 
@@ -600,7 +608,14 @@ async function main() {
       mobileExternalFontRequests.length === 0,
       `手机端不应存在 Google Fonts 外链请求: ${mobileExternalFontRequests.join(', ')}`,
     );
-    logPass('手机端零 Google Fonts 外链请求校验通过');
+    const mobileSerifLoaded = await mPage.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].some(
+        (f) => f.family.replace(/['"]/g, '') === 'Noto Serif SC' && f.status === 'loaded',
+      );
+    });
+    assert(mobileSerifLoaded, '手机端本地离线 Noto Serif SC 子集字体应成功加载');
+    logPass('手机端零 Google Fonts 外链请求且本地 Noto Serif SC 子集加载校验通过');
     await mobileCtx.close();
 
     console.log('\n所有真实浏览器验收全部通过：', results.length, '项');

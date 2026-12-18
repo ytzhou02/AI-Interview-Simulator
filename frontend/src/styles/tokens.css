@@ -2,6 +2,15 @@
  * 审美原则：极简、克制、精致（纯白主画布 + 中性浅灰层级 + 单一强调色克制点题）
  */
 
+/* 本地自托管思源宋体子集（SIL OFL 1.1，GB2312 一级常用 3755 字 + 项目全量字 + ASCII/标点，零外链） */
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/fonts/NotoSerifSC-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* 画布与中性灰层级（对齐 Claude Desktop 浅色界面） */
   --bg-paper: #ffffff;
@@ -36,9 +45,9 @@
   --danger-border: #c73839;
   --danger-ink: #a42628;
 
-  /* 字体系统：纯系统字体栈（阅读与操作分离，不依赖外链字体） */
-  --font-serif: 'Songti SC', 'STSong', 'SimSun', 'PingFang SC',
-    'Microsoft YaHei', Georgia, serif;
+  /* 字体系统：本地离线思源宋体子集（标题/题目）+ 系统字体栈（正文/代码），零外链字体请求 */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun',
+    'PingFang SC', 'Microsoft YaHei', Georgia, serif;
   --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;

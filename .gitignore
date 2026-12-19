@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 本地过程产物（录屏素材、抽帧、生成脚本），不入库
+.screenshots/

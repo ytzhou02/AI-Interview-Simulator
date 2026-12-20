@@ -187,27 +187,27 @@ async function main() {
     await assertButtonSteady('切换 Web 前端');
 
     await page.getByRole('radio', { name: '基础' }).click();
-    await page.getByRole('radio', { name: '5 题' }).click();
+    await page.getByRole('radio', { name: '5 轮' }).click();
     const durationBasic5 = await page.locator('.prep-duration-feedback').textContent();
-    assert(durationBasic5?.includes('约 13 分钟'), `基础+5题就地时长反馈不正确: ${durationBasic5}`);
-    await assertButtonSteady('切换基础 + 5 题');
+    assert(durationBasic5?.includes('约 13 分钟'), `基础+5轮就地时长反馈不正确: ${durationBasic5}`);
+    await assertButtonSteady('切换基础 + 5 轮');
 
     await page.getByRole('radio', { name: '挑战' }).click();
     const durationChallenge5 = await page.locator('.prep-duration-feedback').textContent();
     assert(
       durationChallenge5?.includes('约 20 分钟'),
-      `挑战+5题就地时长反馈不正确: ${durationChallenge5}`,
+      `挑战+5轮就地时长反馈不正确: ${durationChallenge5}`,
     );
-    await assertButtonSteady('切换挑战 + 5 题');
+    await assertButtonSteady('切换挑战 + 5 轮');
 
-    // 切回默认配置：Java 后端 + 进阶 + 4 题
+    // 切回默认配置：Java 后端 + 进阶 + 4 轮
     await page.getByRole('radio', { name: /Java 后端开发/ }).click();
     await page.getByRole('radio', { name: '进阶' }).click();
-    await page.getByRole('radio', { name: '4 题' }).click();
+    await page.getByRole('radio', { name: '4 轮' }).click();
     const durationDefault = await page.locator('.prep-duration-feedback').textContent();
-    assert(durationDefault?.includes('约 12 分钟'), `进阶+4题就地时长反馈不正确: ${durationDefault}`);
+    assert(durationDefault?.includes('约 12 分钟'), `进阶+4轮就地时长反馈不正确: ${durationDefault}`);
     await assertButtonSteady('恢复默认配置');
-    logPass('换岗/调难度/调题数时开始按钮位置零跳动，题数旁时长就地实时反馈');
+    logPass('换岗/调难度/调问答轮数时开始按钮位置零跳动，轮数旁时长就地实时反馈');
 
     // 1.4 检查空历史状态
     await page.getByRole('button', { name: '面试记录' }).click();
@@ -315,7 +315,7 @@ async function main() {
       .textContent();
     assert(
       currentMetaText?.includes('第 1 题') && currentMetaText?.includes('追问'),
-      `追问所属主问题序号应保持第 1 题，实际为: ${currentMetaText}`,
+      `追问所属开场题序号应保持第 1 题，实际为: ${currentMetaText}`,
     );
     await checkNoHorizontalOverflow(page, 'desktop-followup-long-content');
 
@@ -384,7 +384,7 @@ async function main() {
       .textContent();
     assert(
       secondMetaText?.includes('第 2 题') && !secondMetaText?.includes('追问'),
-      `重试成功后应推进至第 2 道主问题，实际为: ${secondMetaText}`,
+      `重试成功后应推进至演示模式第 2 题，实际为: ${secondMetaText}`,
     );
     logPass('网络超时完整保留原回答，点击「重新发送」后正常推进至第 3 轮（第 2 题）');
 

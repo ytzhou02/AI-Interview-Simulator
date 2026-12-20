@@ -15,7 +15,7 @@ import type { InterviewConfig } from '../types/interview';
 
 const QUESTION_COUNT_ITEMS = QUESTION_COUNT_OPTIONS.map((count) => ({
   value: count,
-  label: `${count} 题`,
+  label: `${count} 轮`,
 }));
 
 interface SamplePreviewProps {
@@ -171,7 +171,7 @@ export function PrepScreen({
           <div className="prep-control-group">
             <div className="prep-control-head">
               <span className="setting-label" id="count-group-label">
-                主问题数
+                问答轮数
               </span>
               <span
                 key={`${config.difficulty}-${config.questionCount}`}
@@ -198,7 +198,7 @@ export function PrepScreen({
           <div className="prep-confirm-meta">
             <span className="prep-confirm-eyebrow">本场配置</span>
             <strong className="prep-confirm-summary tabular-nums">
-              {diffLabel}难度 · {config.questionCount} 道主问题 · 约 {mins} 分钟
+              {diffLabel}难度 · {config.questionCount} 轮问答 · 约 {mins} 分钟
             </strong>
           </div>
           <button
@@ -241,7 +241,7 @@ export function PrepScreen({
       <div className="mobile-prep-bar">
         <div className="mobile-prep-summary tabular-nums">
           <strong className="mobile-prep-params">
-            {diffLabel} · {config.questionCount} 题 · 约 {mins} 分钟
+            {diffLabel} · {config.questionCount} 轮 · 约 {mins} 分钟
           </strong>
           <span>{rolePreset.shortName}</span>
         </div>

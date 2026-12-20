@@ -903,7 +903,7 @@ export async function demoFinishSession(
       : [
           candidateAnswers.length > 0
             ? `本场共完成 ${candidateAnswers.length} 轮作答，但在边界条件和可验证的指标依据上还可以再补全一层。`
-            : '本场尚未提交有效作答，建议至少完整回答 2 道主问题及其追问。',
+            : '本场尚未提交有效作答，建议至少完整完成 2 轮问答。',
         ];
 
   const suggestions: string[] =

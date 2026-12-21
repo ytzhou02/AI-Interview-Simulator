@@ -15,7 +15,7 @@
 - `/data`：两岗位题库（`data/questions_*.json`）、RAG 知识库（`data/rag/kb_*.json`）与历史候选稿（`v2/`）
 - `/docs`：工程过程文档（需求、接口约定、任务记录、测试记录、改动清单等）
   - `/docs/evidence`：按日期归档的验证证据、截图日志与演示成片 `docs/evidence/1219-demo-final.mp4`
-  - `/docs/1219答辩PPT.pptx`：答辩演示文稿
+  - `/docs/1226答辩PPT.pptx`：答辩演示文稿
 
 ## 赛题第六章第 1 至 3 项材料路径
 
@@ -36,7 +36,7 @@
   - `docs/改动清单.md`：代码改动与问题整改记录
   - `docs/团队协作规范.md`：分工、协作流程与冻结纪律
   - `docs/evidence/`：按日期归档的截图、日志、接口响应，以及演示成片（`docs/evidence/1219-demo-final.mp4`）
-  - `docs/1219答辩PPT.pptx`：答辩演示文稿（与 `docs/1219答辩PPT大纲.md` 对应）
+  - `docs/1226答辩PPT.pptx`：答辩演示文稿（与 `docs/1226答辩PPT大纲.md` 对应）
 
 ## 本地运行方法
 

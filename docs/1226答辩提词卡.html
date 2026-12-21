@@ -34,7 +34,7 @@
 <div class="page">
   <h1>答辩演示提词卡 · Java 后端 / 挑战难度 / 3 轮问答</h1>
   <div class="sub">
-    首轮 <b>40–50 秒</b>，追问 <b>15–20 秒</b>；开场题从 5 题中随机，按题面关键词秒判属于哪段，再说 3 个锚点。
+    首轮 <b>20–25 秒</b>（只讲前两句要点，完整稿备查），追问 <b>15–20 秒</b>；开场题从 5 题中随机，按题面关键词秒判属于哪段，再说 3 个锚点。
     全文见 <b>docs/1226答辩预置答案与追问模板.md</b>。
   </div>
 
@@ -45,13 +45,13 @@
       <li>JDK8：Node 数组 + CAS（空桶）+ synchronized（锁桶首节点），锁粒度从段细到桶</li>
       <li>get 全程不加锁，靠 val / next 的 volatile；扩容用 ForwardingNode 协助迁移；size 用 baseCount + CounterCell</li>
     </ol>
-    <div class="kw">追问：<b>volatile 可见性</b> · 16 段为什么是上限 · Segment 仅留序列化兼容与 s0 初始化</div>
+    <div class="kw">追问：<b>volatile 可见性</b> · 16 段为什么是上限 · Segment 仅留序列化兼容、不承担并发控制</div>
   </div>
 
   <div class="q">
     <h2>2. 双亲委派模型：好处与打破场景<span class="id">java_007</span></h2>
     <ol>
-      <li>四层：Bootstrap → Platform(JDK8 Extension) → Application → 自定义；先委派，父加载不了才 findClass</li>
+      <li>四层：Bootstrap → Platform(JDK8 Extension) → Application → 可自定义子加载器；先委派，父加载不了才 findClass</li>
       <li>好处：同一个类只加载一次（不会有两个 Class 对象）；安全（自己写的 java.lang.String 加载不进来）</li>
       <li>打破：SPI 用线程上下文类加载器反向委派（JDBC 驱动）；Tomcat 每个 webapp 一个加载器做隔离</li>
     </ol>
@@ -125,7 +125,7 @@
   </table>
 
   <div class="note">
-    <b>通过标准：</b>开场题全部落在 java_003 / 007 / 009 / 016 / 017 内；首轮不超 50 秒；两次追问都能在 20 秒内接住；全程无需看全文稿。
+    <b>通过标准：</b>开场题全部落在 java_003 / 007 / 009 / 016 / 017 内；首轮不超 25 秒；两次追问都能在 20 秒内接住；全程无需看全文稿。
   </div>
   <div class="note">
     <b>止损线：</b>追问 &gt; 15 秒、报告 &gt; 45~60 秒、全场 11:30 → 切 3:30 精华录屏，不现场硬等。

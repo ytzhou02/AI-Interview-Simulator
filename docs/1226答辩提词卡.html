@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>1226 答辩提词卡 · Java 后端挑战 5 题</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei", "微软雅黑", sans-serif; color: #1F2328; font-size: 10pt; line-height: 1.45; }
+  .page { width: 190mm; min-height: 277mm; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-family: Georgia, "宋体", serif; font-size: 17pt; margin: 0 0 2mm; letter-spacing: 0.5pt; }
+  .sub { color: #6B7280; font-size: 8.5pt; margin-bottom: 4mm; }
+  .sub b { color: #1F2328; }
+  .q { border: 0.4pt solid #D8D3C8; border-left: 2.4pt solid #B4552D; padding: 2.2mm 3mm; margin-bottom: 2.6mm; }
+  .q h2 { font-size: 10.5pt; margin: 0 0 1mm; }
+  .q .id { color: #8C857B; font-size: 8pt; font-weight: normal; margin-left: 2mm; }
+  .q ol { margin: 0 0 1mm 4.2mm; padding: 0; }
+  .q li { font-size: 9.5pt; }
+  .kw { color: #6B7280; font-size: 8.5pt; }
+  .kw b { color: #B4552D; font-weight: normal; }
+  .box { border: 0.4pt solid #D8D3C8; background: #FAF9F6; padding: 2.2mm 3mm; margin-bottom: 3mm; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th, td { border: 0.4pt solid #C9C2B7; padding: 1.6mm 1.4mm; vertical-align: top; }
+  th { background: #F2EFE9; font-weight: bold; text-align: left; }
+  .tall td { height: 13mm; }
+  .note { color: #6B7280; font-size: 8.5pt; margin-top: 2.5mm; }
+  .note b { color: #1F2328; }
+</style>
+</head>
+<body>
+
+<!-- ============ 第 1 页：5 题提词 ============ -->
+<div class="page">
+  <h1>答辩演示提词卡 · Java 后端 / 挑战难度 / 3 轮问答</h1>
+  <div class="sub">
+    首轮 <b>40–50 秒</b>，追问 <b>15–20 秒</b>；开场题从 5 题中随机，按题面关键词秒判属于哪段，再说 3 个锚点。
+    全文见 <b>docs/1226答辩预置答案与追问模板.md</b>。
+  </div>
+
+  <div class="q">
+    <h2>1. ConcurrentHashMap 在 JDK7 和 JDK8 的实现区别<span class="id">java_003</span></h2>
+    <ol>
+      <li>JDK7：Segment 分段锁，继承 ReentrantLock，默认 16 段，并发度等于段数，同段内仍互斥</li>
+      <li>JDK8：Node 数组 + CAS（空桶）+ synchronized（锁桶首节点），锁粒度从段细到桶</li>
+      <li>get 全程不加锁，靠 val / next 的 volatile；扩容用 ForwardingNode 协助迁移；size 用 baseCount + CounterCell</li>
+    </ol>
+    <div class="kw">追问：<b>volatile 可见性</b> · 16 段为什么是上限 · Segment 仅留序列化兼容与 s0 初始化</div>
+  </div>
+
+  <div class="q">
+    <h2>2. 双亲委派模型：好处与打破场景<span class="id">java_007</span></h2>
+    <ol>
+      <li>四层：Bootstrap → Platform(JDK8 Extension) → Application → 自定义；先委派，父加载不了才 findClass</li>
+      <li>好处：同一个类只加载一次（不会有两个 Class 对象）；安全（自己写的 java.lang.String 加载不进来）</li>
+      <li>打破：SPI 用线程上下文类加载器反向委派（JDBC 驱动）；Tomcat 每个 webapp 一个加载器做隔离</li>
+    </ol>
+    <div class="kw">追问：<b>ClassNotFoundException 的原因</b> · 类身份 = 类名 + 加载器 · java.* 被 JVM 拒绝</div>
+  </div>
+
+  <div class="q">
+    <h2>3. Spring 事务传播行为与失效场景<span class="id">java_009</span></h2>
+    <ol>
+      <li>三个传播：REQUIRED 默认加入或新建 / REQUIRES_NEW 挂起外层独立提交 / NESTED 保存点，内层失败只回滚内层</li>
+      <li>失效三主因：同类自调用不过代理、异常被 catch 未抛出、默认只对 RuntimeException 与 Error 回滚</li>
+      <li>另三种：方法非 public、事务里开新线程、类未交给 Spring 管理</li>
+    </ol>
+    <div class="kw">追问：<b>代理增强原理</b> · setRollbackOnly · rollbackFor = Exception.class</div>
+  </div>
+
+  <div class="q">
+    <h2>4. 线上接口大面积变慢甚至超时的排查<span class="id">java_016</span></h2>
+    <ol>
+      <li>先止血：先判断是否刚发版；回滚前<b>保现场（日志 / 线程栈 / 堆快照）</b>；再限流、降级、扩容</li>
+      <li>分层定位：入口 QPS 与错误率 → 应用 CPU / GC / 线程池活跃数与队列 → 存储慢 SQL / 连接池等待 / Redis 命中率</li>
+      <li>工具与根因：链路追踪看慢 span、arthas trace 看方法耗时；常见五类——慢 SQL、锁等待、Full GC、下游超时吃光线程、缓存同时失效打穿 DB</li>
+    </ol>
+    <div class="kw">追问：<b>CPU 不高 RT 高先抓线程栈</b> · 只在 DB 接口慢就是 DB 侧 · 按 Exception 过滤第一条堆栈</div>
+  </div>
+
+  <div class="q">
+    <h2>5. 下单接口：高并发不超卖 + 幂等<span class="id">java_017</span></h2>
+    <ol>
+      <li>扣减：条件更新 <b>update stock set qty = qty - 1 where id = ? and qty &gt;= 1</b>，看影响行数；秒杀用 Redis + Lua 预扣，异步创单落库 + 对账补差</li>
+      <li>幂等三层：请求号 / Token 用 SETNX 占位 → 唯一索引冲突后<b>查回已有订单直接返回</b> → 状态机只允许待支付变已支付</li>
+      <li>取舍：乐观锁适合低冲突，for update 吞吐最低；宁可少卖，不超卖</li>
+    </ol>
+    <div class="kw">追问：<b>消息失败怎么回补库存</b> · 只用 Token 挡不住进程挂 · 两个线程都读到 1 会减成 -1</div>
+  </div>
+
+  <div class="box">
+    <b>追问通用模板：</b>先判类型（边界 / 取舍 / 验证）→ 结论一句 → 依据一句 → 代价或边界一句 → 收口一句（怎么验证、怎么防）。<br>
+    <b>兜底话术：</b>「这块我没有实测数据，我的判断依据是 X；如果现场要结论，我可以补一次验证。」<br>
+    <b>禁语：</b>编数字、说「网上都这么写」、把参考资料说成自己实测。
+  </div>
+</div>
+
+<!-- ============ 第 2 页：彩排记录表 ============ -->
+<div class="page">
+  <h1>彩排命中表 · 5 题各跑一次</h1>
+  <div class="sub">
+    每次新建会话（保证开场题重新随机）；同机同浏览器；记录首轮口播秒数与两次追问方向，出现卡壳点当天改锚点措辞，不改技术结论。
+  </div>
+
+  <table class="tall">
+    <thead>
+      <tr>
+        <th style="width:8%">场次</th>
+        <th style="width:15%">抽到题（id）</th>
+        <th style="width:10%">在 5 题内</th>
+        <th style="width:9%">首轮秒数</th>
+        <th style="width:18%">第 1 追问方向</th>
+        <th style="width:18%">第 2 追问方向</th>
+        <th style="width:22%">卡壳点 / 结论</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>2</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>3</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>4</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>5</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>6</td><td></td><td>是 / 否</td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>通过标准：</b>开场题全部落在 java_003 / 007 / 009 / 016 / 017 内；首轮不超 50 秒；两次追问都能在 20 秒内接住；全程无需看全文稿。
+  </div>
+  <div class="note">
+    <b>止损线：</b>追问 &gt; 15 秒、报告 &gt; 45~60 秒、全场 11:30 → 切 3:30 精华录屏，不现场硬等。
+  </div>
+  <div class="note">
+    <b>现场分工：</b>周宇涛持卡讲解 · 蒋中天操作 · 林臻昊盯后端与超时 · 郑天琪台下记录命中表。
+  </div>
+  <div class="note">
+    <b>降级预案：</b>语音失败 → 文字兜底，顺势讲降级设计；后端 502 → 重试一次，仍失败切录屏；报告超时 → 播已导出的报告 PDF 讲解。
+  </div>
+
+  <table style="margin-top:3mm">
+    <thead>
+      <tr><th style="width:22%">待办</th><th style="width:18%">负责人</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>主 / 备 Key 连通与余额</td><td>林臻昊</td><td>12/22 复跑联调前确认，彩排时盯 502 与超时</td></tr>
+      <tr><td>P05 数字核对</td><td>郑天琪</td><td>20 题 / 12-3-2-3 / 5-10-5 / 知识库 40 块</td></tr>
+      <tr><td>3:30 录屏</td><td>周宇涛</td><td>U 盘 + 桌面双份，彩排前试播一遍</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>
